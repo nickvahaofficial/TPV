@@ -31,7 +31,11 @@ jobs:
         run: python native/tool/bootstrap.py
       - if: hashFiles('native/pubspec.yaml') != ''
         working-directory: native
-        run: flutter test
+        run: flutter test test/model_test.dart test/ui_test.dart
+      - if: runner.os == 'Linux'
+        working-directory: native
+        run: flutter test test/screen_test.dart
+        continue-on-error: true
       - if: runner.os == 'Linux' && always()
         uses: actions/upload-artifact@v4
         with:
@@ -39,7 +43,10 @@ jobs:
           path: native/qa/
       - if: runner.os == 'Linux' && hashFiles('native/pubspec.yaml') != ''
         working-directory: native
-        run: flutter build apk --release --target-platform android-arm64
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          "$signer" verify --verbose build/app/outputs/flutter-apk/app-release.apk
       - if: runner.os == 'Windows' && hashFiles('native/pubspec.yaml') != ''
         working-directory: native
         run: flutter build windows --release

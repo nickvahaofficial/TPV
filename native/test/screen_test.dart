@@ -14,6 +14,8 @@ void main(){
   final font=File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
   if(font.existsSync()){
    await tester.runAsync(()async{
+    try{final icons=FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();}catch(_){debugPrint('Icon font missing in test bundle');}
     for(final name in ['Roboto','Ahem']){
      final loader=FontLoader(name)..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync())));
      await loader.load();
@@ -45,6 +47,16 @@ void main(){
   await capture('mobile');
   await tester.tap(find.text('Календарь'));
   await capture('day');
+  await tester.tap(find.text('Выбрать без даты · 1'));
+  await capture('picker');
+  await tester.tap(find.text('Составить список покупок'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Без времени').last);
+  await capture('wheel');
+  await tester.tap(find.text('Оставить без времени'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Закрыть').last);
+  await tester.pumpAndSettle();
   tester.view.physicalSize=const Size(1280,810);
   await capture('windows-layout');
   await tester.pumpWidget(const SizedBox.shrink());

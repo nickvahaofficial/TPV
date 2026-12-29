@@ -38,7 +38,7 @@ class Home extends State<Planner>{
  final sent=<String>{};
  bool busy=false;
  static const notifications=MethodChannel('tpv/reminders');
- void say(String msg){messenger.currentState?..hideCurrentSnackBar()..showSnackBar(SnackBar(content:Text(msg)));}
+ void say(String msg){messenger.currentState?..hideCurrentSnackBar()..showSnackBar(SnackBar(duration:const Duration(milliseconds:1800),content:Text(msg)));}
  @override void initState(){
   super.initState();
   try{
@@ -104,7 +104,7 @@ class Home extends State<Planner>{
   final why=pause?await reason(ctx,true):'';
   if(why!=null&&put(change(t,pause?5:1,why))){
    if(page==0&&filter!='Открытые')reset();
-   say(pause?'На паузе':'Задача в работе');
+   messenger.currentState?.removeCurrentSnackBar();
   }
  }
  Future<void> finish(Task t)async{

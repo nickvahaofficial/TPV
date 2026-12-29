@@ -40,6 +40,8 @@ void main(){
   expect(t['status'],5);
   expect(clock(t),'09:00');
   expect(t['log'].last,contains('Жду ответа'));
+  await tester.pump(const Duration(seconds:2));
+  await tester.pumpAndSettle();
   await tap('Перенести');
   await tap('Завтра');
   await tap('Сохранить');
