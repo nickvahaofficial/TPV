@@ -44,7 +44,19 @@ class Home extends State<Planner>{
   try{
    if(config.existsSync())options.addAll(jsonDecode(config.readAsStringSync()));
    if(!store.existsSync()&&last.existsSync())last.copySync(store.path);
-   if(store.existsSync())tasks=decodeTasks(store.readAsStringSync());
+   if(store.existsSync()){
+    tasks=decodeTasks(store.readAsStringSync());
+   }else if(Platform.isWindows&&Platform.resolvedExecutable.toLowerCase().endsWith('tpv.exe')){
+    final initial=File('${File(Platform.resolvedExecutable).parent.path}/TPV_104_Personal.json');
+    if(initial.existsSync()&&initial.lengthSync()<16000000){
+     final raw=initial.readAsStringSync();
+     final seed=decodeTasks(raw);
+     final image=jsonDecode(raw)['wallpaper'];
+     if(image is String&&image.length<4000000&&!wallpaper.existsSync())wallpaper.writeAsBytesSync(base64Decode(image));
+     write(store,encodeTasks(seed));
+     tasks=seed;
+    }
+   }
   }catch(_){problem='Ошибка чтения данных. Восстанови копию в настройках.';}
   WidgetsBinding.instance.addPostFrameCallback((_){if(problem==''){checkFocus();syncAlarms();}});
   pulse=Timer.periodic(const Duration(seconds:1),(tick){

@@ -24,6 +24,11 @@ void main(){
    await tester.tap(finder);
    await tester.pumpAndSettle();
   }
+  await tap('Подобрать дело по времени');
+  await tap('30 мин');
+  expect(find.text('Мало сил'),findsOneWidget);
+  Navigator.of(tester.element(find.text('Мало сил'))).pop();
+  await tester.pumpAndSettle();
   await tap('Календарь');
   await tap('Выбрать без даты · 2');
   await tap('Отчёт');
