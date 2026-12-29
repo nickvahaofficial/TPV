@@ -24,6 +24,10 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter doctor -v
+      - if: runner.os == 'Linux'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - if: hashFiles('native/pubspec.yaml') != ''
         run: python native/tool/bootstrap.py
       - if: hashFiles('native/pubspec.yaml') != ''
