@@ -1,0 +1,107 @@
+'use strict';
+const $=k=>document.getElementById(k),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),C=Core,day=C.today,stamp=d=>d?d.split('-').reverse().join('.'):''; 
+const views=['Сегодня','Задачи','Календарь','Ожидание','Изучение','Итоги'],icons=['◉','☷','▦','◷','◇','◫'],priority=['Максимальная','Средняя','Минимальная'],colors=['#ff7289','#efbc63','#58d5aa'];
+const demo=()=>({format:1,tasks:[C.make('Собрать портфолио',{key:true,next:'Выбрать три работы для показа',group:'Проекты',plan:day(),steps:[{name:'Отобрать примеры',ok:false},{name:'Описать результат каждой работы',ok:false}]}),C.make('Подготовить встречу',{next:'Записать вопросы к обсуждению',group:'Работа'}),C.make('Разобрать заметки',{group:'Изучение',urg:2}),C.make('Проверить ответ на заявку',{group:'Проекты',wait:'Ответ на письмо',review:day()})]});
+let localKey='tpv.device.1',data,cloud=false,busy=false,view=0,selected=day(),toastId,timerId,finish=0,timerTask='',prefs={},locked=false;
+try{data=C.valid(JSON.parse(localStorage.getItem(localKey))??demo());prefs=JSON.parse(localStorage.getItem('tpv.style'))||{}}catch{data=demo();locked=true;warning('Хранилище недоступно или повреждено. Запись на устройство остановлена.')}
+function warning(t){$('error').hidden=!t;$('error').textContent=t}
+function say(t){clearTimeout(toastId);$('toast').hidden=false;$('toast').textContent=t;toastId=setTimeout(()=>$('toast').hidden=true,3300)}
+function fail(e){if($('modal').open)$('issue').textContent=e.message;else warning(e.message)}
+function apply(){document.body.className=[prefs.theme,prefs.accent,prefs.glass===false?'':'glass',prefs.flat?'flat':''].join(' ');document.body.style.setProperty('--wall',prefs.wall?'url("'+prefs.wall+'")':'none')}
+const tasks=()=>data.tasks,find=id=>tasks().find(t=>t.id===id);
+async function commit(list){
+ if(busy)throw Error('Дождись сохранения');let next=C.valid({format:1,tasks:list});busy=true;
+ try{if(cloud)next=await Cloud.save(next);else{if(locked)throw Error('Хранилище недоступно');localStorage.setItem(localKey,JSON.stringify(next))}
+ data=next;warning('');render();return true}finally{busy=false}
+}
+function put(t){return commit(find(t.id)?tasks().map(x=>x.id===t.id?t:x):[...tasks(),t])}
+function btn(label,act,id='',cl=''){return '<button type="button" class="'+cl+'" data-act="'+act+'" data-id="'+esc(id)+'">'+label+'</button>'}
+function art(){
+ const canvas=$('sky');if(!canvas)return;let ctx=canvas.getContext('2d'),w=canvas.width=Math.min(2100,canvas.clientWidth*2),h=canvas.height=canvas.clientHeight*2;if(!w||!h||!ctx)return;
+ let seed=46,random=()=>((seed=seed*16807%2147483647)/2147483647);
+ const glow=(x,y,r,c)=>{let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)};
+ ctx.fillStyle='#090d22';ctx.fillRect(0,0,w,h);glow(w*.75,h*.7,w*.59,'#6246c6');glow(w*.95,h*.04,h*.83,'#17608c');
+ for(let i=0;i<650;i++){let x=random()*w,y=random()*h;ctx.fillStyle='rgba(213,236,255,'+random()+')';ctx.fillRect(x,y,2,2);if(i%27===0)glow(x,y,8,'#cffcff')}
+ let x=w*.84,y=h*.63,r=Math.min(w*.19,h*.43);ctx.translate(x,y);ctx.rotate(-.35);glow(0,0,r*1.55,'#78cfff');
+ function rings(front){for(let i=0;i<95;i++){let a=r*(1.14+random()*.86);ctx.strokeStyle='rgba(167,195,255,'+random()*.32+')';ctx.lineWidth=random()*3;ctx.beginPath();ctx.ellipse(0,0,a,a*.21,0,front?0:Math.PI,front?Math.PI:Math.PI*2);ctx.stroke()}}
+ rings(false);let g=ctx.createRadialGradient(r*.4,r*.4,r*.2,0,0,r);[['0','#070c20'],['.59','#121837'],['.83','#434886'],['.964','#778eed'],['1','#b7ffff']].forEach(([v,c])=>g.addColorStop(+v,c));ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.save();ctx.clip();for(let j=0;j<190;j++){ctx.fillStyle='rgba(115,151,255,'+random()*.067+')';ctx.fillRect(-r,(random()*2-1)*r,r*2,random()*5)}ctx.restore();rings(true);glow(-r*.55,-r*.81,r*.36,'#b8ffff')
+}
+function card(t){
+ const m=[t.group,t.wait?'Жду · '+t.wait:'',t.dep?'Зависит от «'+find(t.dep)?.title+'»':'',t.plan?'План '+stamp(t.plan):'',t.due?'⏳ '+stamp(t.due):'',t.review?'Контроль '+stamp(t.review):'',t.steps.length?t.steps.filter(x=>x.ok).length+'/'+t.steps.length:'',t.moves?'Переносов '+t.moves:''].filter(Boolean);
+ return '<div class="card '+(C.open(t)?'':'closed')+'"><button class="check" aria-label="'+(C.open(t)?'Завершить':'Вернуть')+'" data-act="toggle" data-id="'+t.id+'">'+C.states[t.status]+'</button>'+btn('<span class="dot" aria-label="'+priority[t.urg]+'" title="'+priority[t.urg]+'" style="--dot:'+colors[t.urg]+'"></span><span class="name">'+(t.key?'<span class="star">★ </span>':'')+esc(t.title)+'</span><small>'+esc(m.join(' · '))+'</small>','edit',t.id,'info')+(C.open(t)&&!C.blocked(t,tasks())?btn(t.status===1?'Ⅱ':'▶','start',t.id):'')+'</div>'
+}
+function render(){
+ const list=tasks(),active=list.find(t=>t.status===1),focus=C.queue(list)[0],waiting=list.filter(t=>C.open(t)&&C.blocked(t,list)),urgent=list.filter(t=>C.open(t)&&((t.review&&t.review<=day())||(t.due&&t.due<=day()))),done=list.filter(t=>t.status===2&&t.done.startsWith(day().slice(0,7)));
+ if(timerTask&&active?.id!==timerTask)stopClock();
+ $('nav').innerHTML=views.map((v,i)=>btn('<b>'+icons[i]+'</b>'+v,'view',i,i===view?'on':'')).join('');
+ $('date').textContent=new Date().toLocaleDateString('ru',{weekday:'long',day:'numeric',month:'long'});$('heading').textContent=views[view];document.title='TPV · '+views[view];$('sync').textContent=cloud?'Supabase · подключено':'В этом браузере';$('mobileCloud').textContent=cloud?'◎ Облако':'◎ На устройстве';
+ $('summary').textContent='За месяц  ☑ '+done.length+'  ·  ★ '+done.filter(t=>t.key).length;
+ const search=$('search').value.trim().toLowerCase(),f=$('filter').value,filtered=!!(search||f);
+ $('hero').innerHTML=view!==0||filtered?'':'<section class="focus"><canvas aria-hidden="true" id="sky"></canvas><div class="eyebrow">'+(active?'В РАБОТЕ':focus?.plan===day()?'ГЛАВНОЕ НА СЕГОДНЯ':'СЛЕДУЮЩИЙ ШАГ')+'</div><h2>'+esc(focus?.title||'Свободный фокус')+'</h2><p>'+esc(focus?.next||focus?.steps.find(s=>!s.ok)?.name||(focus?'Выбери первый шаг в карточке':'Выбери задачу или добавь новую мысль'))+'</p><div class="actions">'+(focus?btn(active?'Завершить':'Начать',active?'toggle':'start',focus.id,'primary')+btn('Карточка','edit',focus.id)+btn('Застрял','stuck',focus.id)+(active?btn('Ⅱ Пауза','start',focus.id)+btn('⏱ '+active.minutes+' мин','timer',active.id,'timer'):''):btn('Добавить','add','','primary'))+'</div></section>';art();tick();
+ $('alerts').innerHTML=view===0&&!filtered&&urgent.length?'<h2>Проверить сегодня</h2>'+urgent.map(card).join(''):'';
+ let out='',a=list;
+ if(filtered){a=list.filter(t=>(!f||t.urg===+f)&&[t.title,t.group,t.note,t.next,t.wait,...t.steps.map(s=>s.name)].join(' ').toLowerCase().includes(search));out='<h2>Найдено · '+a.length+'</h2>'}
+ else if(view===0){a=C.queue(list).filter(t=>t!==focus&&!urgent.includes(t)).slice(0,4);out='<h2>Дальше</h2>'}
+ else if(view===1){out='<h2>Все задачи · '+list.length+'</h2>';a=[...list].sort((x,y)=>Number(C.open(y))-Number(C.open(x))||x.urg-y.urg)}
+ else if(view===2){out=calendar();a=list.filter(t=>[t.plan,t.due,t.review].includes(selected));out+='<div class="flex"><h2>'+stamp(selected)+'</h2>'+btn('＋ На эту дату','dated')+'</div>'}
+ else if(view===3)a=waiting;
+ else if(view===4)a=list.filter(t=>t.group==='Изучение');
+ else{a=done;out='<div class="panel"><h2>'+esc($('summary').textContent)+'</h2><p>Осталось '+list.filter(C.open).length+' · Ожидание '+waiting.length+' · Повторно перенесено '+list.filter(t=>C.open(t)&&t.moves>=2).length+'</p><p>Что изменилось за пределами приложения? Какой шаг помог? Что стоит упростить?</p></div>'}
+ $('list').innerHTML=out+(a.length?a.map(card).join(''):'<p class="panel sub">Здесь пока нет задач</p>');
+}
+function calendar(){const d=new Date(selected+'T12:00:00'),year=d.getFullYear(),m=d.getMonth(),n=new Date(year,m+1,0).getDate();let s='<div class="panel"><div class="flex">'+btn('‹','month','-1')+'<strong>'+d.toLocaleDateString('ru',{month:'long',year:'numeric'})+'</strong>'+btn('›','month','1')+'</div><div class="month">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>'<small>'+x+'</small>').join('')+'<i></i>'.repeat((new Date(year,m,1).getDay()+6)%7);for(let i=1;i<=n;i++){let iso=day(new Date(year,m,i));s+=btn(i,'day',iso,(selected===iso?'on ':'')+(tasks().some(t=>C.open(t)&&[t.plan,t.due,t.review].includes(iso))?'busy':''))}return s+'</div></div>'}
+function stopClock(){clearInterval(timerId);finish=0;timerTask=''}
+function tick(){if(!finish)return;let s=Math.max(0,Math.ceil((finish-Date.now())/1000)),b=document.querySelector('.timer');if(b)b.textContent='⏱ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');if(!s){stopClock();say('Время вышло. Отметь результат, когда будешь готов.')}}
+function modal(title,html,fn,button='Сохранить'){
+ $('title').textContent=title;$('fields').innerHTML=html;$('issue').textContent='';$('submit').hidden=!fn;$('submit').textContent=button;
+ $('form').onsubmit=async e=>{e.preventDefault();if(!fn||busy)return;$('submit').disabled=true;try{if(await fn(new FormData(e.target))!==false)$('modal').close()}catch(e){fail(e)}finally{$('submit').disabled=false}};
+ if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0
+}
+const input=(k,label,v='',type='text',more='')=>'<label>'+label+'<input name="'+k+'" type="'+type+'" value="'+esc(v)+'" '+more+'></label>',sel=(k,label,v,items)=>'<label>'+label+'<select name="'+k+'">'+items.map(([id,name])=>'<option value="'+esc(id)+'" '+(id==v?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>',check=(k,label,v)=>'<label class="tick"><input type="checkbox" name="'+k+'" '+(v?'checked':'')+'>'+esc(label)+'</label>';
+function edit(t=C.make(''),stuck=false){
+ let sub=t.steps.map((s,i)=>check('s'+i,s.name,s.ok)).join(''),deps=tasks().filter(x=>x.dep===t.id&&C.open(x));
+ modal(stuck?'Что мешает начать?':find(t.id)?'Карточка задачи':'Новая задача',(stuck?'<p>Сделай шаг меньше, выбери паузу или укажи, чей ответ нужен. Если дело потеряло смысл, его можно отменить.</p>':'')+input('title','Задача',t.title,'text','required maxlength="300"')+input('next','▶ Первый шаг',t.next)+sub+input('step','Добавить подзадачу')+'<div class="cols">'+sel('urg','Срочность',t.urg,priority.map((x,i)=>[i,C.urgency[i]+' '+x]))+input('plan','Главное на дату',t.plan,'date')+'</div>'+check('key','★ Ключевая',t.key)+input('due','⏳ Настоящий дедлайн',t.due,'date')+input('wait','🤝 Чего жду',t.wait)+input('review','Проверить ответ',t.review,'date')+sel('dep','Сначала завершить',t.dep,[['','Без зависимости'],...tasks().filter(x=>x.id!==t.id).map(x=>[x.id,x.title])])+(deps.length?'<p>Откроется после завершения · '+deps.map(x=>esc(x.title)).join(', ')+'</p>':'')+'<label>○ Заметка<textarea name="note" rows="3">'+esc(t.note)+'</textarea></label>'+input('group','Раздел',t.group,'text','list="cats" required')+'<datalist id="cats">'+[...new Set(['Изучение','Входящие',...tasks().map(t=>t.group)])].map(g=>'<option value="'+esc(g)+'"></option>').join('')+'</datalist><div class="cols">'+input('minutes','⏱ Минут',t.minutes,'number','min=1 max=480 required')+input('reward','🎁 Награда',t.reward)+'</div><div class="inline">'+(find(t.id)?btn('Перенести','move',t.id)+btn('Отменить задачу','cancel',t.id):'')+'</div><details><summary>История статусов</summary><pre>'+esc(t.log.join('\n')||'Нет изменений')+'</pre></details>',async f=>{
+ let u={...t};for(let k of ['title','next','group','plan','due','wait','review','dep','note','reward'])u[k]=f.get(k).trim();u.urg=+f.get('urg');u.minutes=+f.get('minutes');u.key=f.has('key');u.steps=t.steps.map((s,i)=>({...s,ok:f.has('s'+i)}));if(f.get('step').trim())u.steps.push({name:f.get('step').trim(),ok:false});
+ if(u.status===1&&C.blocked(u,tasks()))u=C.change(u,0);
+ if(t.plan&&u.plan!==t.plan&&C.open(u)){u.moves++;u.log=[...u.log,day()+' · → '+(u.plan||'Без даты')];if(u.moves>1&&!confirm('Повторный перенос. Уже уменьшил шаг или выбрал ожидание? Продолжить перенос?'))return false}
+ await put(u);say('Сохранено')
+ })
+}
+function quick(plan=''){modal('Добавить задачу',input('title','Что сделать?','','text','required maxlength="300" autofocus')+input('plan','Главное на дату',plan,'date')+check('study','В изучение',false),async f=>{await put(C.make(f.get('title').trim(),{plan:f.get('plan'),group:f.has('study')?'Изучение':'Входящие'}));say('Задача добавлена')},'Добавить')}
+function settings(){
+ modal('Настройки',sel('theme','Тема',prefs.theme||'night',[['night','Космос'],['black','AMOLED'],['light','Светлая']])+sel('accent','Акцент',prefs.accent||'mint',[['mint','Мята'],['violet','Ирис'],['blue','Лёд'],['rose','Роза']])+check('glass','Стеклянные иконки и карточки',prefs.glass!==false)+check('flat','Сплошной фон',prefs.flat)+input('wall','Свой фон до 1 МБ · только на устройстве','','file','accept="image/png,image/jpeg,image/webp"')+check('clear','Убрать своё изображение',false)+'<div class="inline">'+btn('Импорт и экспорт','space')+btn('Условные обозначения','help')+'</div>',async f=>{
+ let wall=f.has('clear')?'':prefs.wall,file=f.get('wall');if(file?.size){if(!['image/png','image/webp','image/jpeg'].includes(file.type)||file.size>1048576)throw Error('Выбери PNG, JPG или WebP до 1 МБ');wall=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)})}
+ let u={theme:f.get('theme'),accent:f.get('accent'),glass:f.has('glass'),flat:f.has('flat'),wall};localStorage.setItem('tpv.style',JSON.stringify(u));prefs=u;apply();render()})
+}
+function space(){modal('Моё пространство','<p>'+(cloud?'Облако Supabase. Сеанс действует в этой вкладке. Перед редактированием на другом устройстве проверь обновления.':'Локальный режим. Данные сохраняются в этом браузере после первой правки. При первом запуске показаны примеры. Облако открывается отдельно.')+'</p><div class="inline">'+(cloud?btn('Обновить','refresh')+btn('Выйти','logout'):btn('Войти по коду','login'))+btn('Скачать JSON','export')+'</div><p>Файл экспорта содержит все записи открытого пространства в читаемом виде. Храни его приватно.</p>'+input('file','Восстановление из JSON','','file','accept=".json" required')+'<p>Импорт заменяет текущий список после подтверждения. Перед заменой сохрани копию.</p>',async f=>{let file=f.get('file');if(!file.size||file.size>5000000)throw Error('Проверь размер файла');let d=C.valid(JSON.parse(await file.text()));if(!confirm('Заменить '+tasks().length+' записей на '+d.tasks.length+' в '+(cloud?'облаке':'браузере')+'?'))return false;await commit(d.tasks);go(0)},'Проверить и импортировать')}
+function login(){modal('Вход в Supabase','<p>Для заранее добавленного пользователя. Письмо должно содержать одноразовый код. Локальные записи останутся на устройстве.</p>'+input('email','Почта','','email','required'),async f=>{let email=f.get('email').trim();await Cloud.send(email);modal('Код из письма',input('code','Одноразовый код','','text','inputmode="numeric" autocomplete="one-time-code" required'),async v=>{data=await Cloud.login(email,v.get('code').trim());cloud=true;stopClock();go(0);warning('')},'Войти');return false},'Получить код')}
+function go(n){view=n;$('search').value='';$('filter').value='';render();window.scrollTo(0,0)}
+function guide(){modal('Условные обозначения','<p>🔴 Близкие последствия · 🟡 Средняя срочность · 🟢 Может подождать</p><p>☐ План · 🚧 В работе · ☑ Готово · → Перенос · ✕ Отменено</p><p>★ Ключевая задача · ▶ Первый шаг · ⏱ Время · ⏳ Настоящий дедлайн · 🤝 Ожидание · 🎁 Награда · ○ Заметка</p><p>Выбери одно главное дело на дату и держи в работе один шаг. Делам длиннее часа добавляй подзадачи. Перенос оставляет дедлайн на месте. При втором переносе уменьши шаг, делегируй или укажи ожидание.</p><p>Нажми на заголовок для правки, на статус для завершения или возврата. В «Итогах» считаются выполненные за месяц и отдельно ключевые. Пропуски не обнуляют результат.</p>',null)}
+async function action(a,id){
+ if(busy)return;let t=find(id);
+ switch(a){
+ case 'view':go(+id);break;
+ case 'edit':edit(t);break;
+ case 'add':quick();break;
+ case 'dated':quick(selected);break;
+ case 'day':selected=id;render();break;
+ case 'month':{let d=new Date(selected+'T12:00:00');selected=day(new Date(d.getFullYear(),d.getMonth()+Number(id),1));render();break}
+ case 'start':{let active=tasks().find(x=>x.status===1&&x.id!==id);if(active&&!confirm('Поставить на паузу «'+active.title+'»?'))return;await commit(tasks().map(x=>x.id===id?C.change(t,t.status===1?0:1):x===active?C.change(x,0):x));break}
+ case 'toggle':if(C.open(t)&&(t.steps.some(s=>!s.ok)||C.blocked(t,tasks()))&&!confirm('Есть открытые шаги или ожидание. Завершить задачу?'))return;await put(C.change(t,C.open(t)?2:0));if(t.reward&&C.open(t))say('🎁 '+t.reward);break;
+ case 'stuck':edit(t,true);break;
+ case 'move':case 'cancel':if(!confirm((a==='move'?'Снять с плана':'Отменить задачу')+'? Несохранённые изменения карточки будут потеряны.'))return;await put(C.change(t,a==='move'?3:4));$('modal').close();if(a==='move'&&t.moves>=1)edit(find(id),true);break;
+ case 'timer':if(finish){stopClock();render()}else{timerTask=id;finish=Date.now()+t.minutes*60000;timerId=setInterval(tick,1000);tick()}break;
+ case 'space':space();break;
+ case 'help':guide();break;
+ case 'login':login();break;
+ case 'export':{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='TPV-'+day()+'.private.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);break}
+ case 'refresh':await refresh();$('modal').close();break;
+ case 'logout':busy=true;try{await Cloud.logout()}finally{cloud=false;busy=false;stopClock();data=demo();try{data=C.valid(JSON.parse(localStorage.getItem(localKey))??demo())}finally{$('modal').close();$('fields').replaceChildren();go(0)}}break;
+ }}
+async function refresh(){if(!cloud||busy)return;busy=true;try{let d=await Cloud.read();if(JSON.stringify(d)!==JSON.stringify(data)){data=d;render()}warning('')}finally{busy=false}}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(b)action(b.dataset.act,b.dataset.id).catch(fail)});
+$('close').onclick=()=>$('modal').close();$('add').onclick=()=>quick();$('settings').onclick=$('prefs').onclick=settings;$('account').onclick=$('mobileCloud').onclick=space;$('guide').onclick=guide;$('search').oninput=render;$('filter').onchange=render;
+setInterval(()=>{if(!document.hidden&&!$('modal').open&&cloud&&!busy)refresh().catch(fail)},30000);
+window.addEventListener('storage',e=>{if(e.key===localKey&&!cloud){if($('modal').open){locked=true;fail(Error('Другая вкладка изменила список. Перезагрузи страницу.'))}else{try{data=C.valid(JSON.parse(e.newValue));render()}catch{locked=true;warning('Обнови страницу')}}}});
+apply();render();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>say('Офлайн-режим недоступен'));
