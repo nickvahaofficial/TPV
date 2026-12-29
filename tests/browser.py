@@ -42,6 +42,22 @@ with sync_playwright() as p:
    assert 'Контрольный пример' in payload and 'Проверка' in payload
    if act=='panel':
     assert 'Собрать портфолио' not in payload
+  upload=t.locator('[name=file]')
+  def restore(raw):
+   upload.set_input_files(dict(name='sample.json',mimeType='application/json',buffer=raw.encode()))
+   t.locator('#submit').click()
+  before=t.evaluate("localStorage.getItem('tpv.device.1')")
+  restore('{')
+  t.wait_for_function("document.getElementById('issue').textContent.length>0")
+  assert t.evaluate("localStorage.getItem('tpv.device.1')")==before
+  t.once('dialog',lambda dialog:dialog.dismiss())
+  restore('{"format":1,"tasks":[]}')
+  assert t.evaluate("localStorage.getItem('tpv.device.1')")==before
+  t.once('dialog',lambda dialog:dialog.accept())
+  restore(payload.replace('Контрольный пример','Восстановлено'))
+  t.locator('#modal').wait_for(state='hidden')
+  t.reload()
+  assert 'Восстановлено' in t.evaluate("localStorage.getItem('tpv.device.1')")
   assert not errors,errors
   t.close()
  b.close()

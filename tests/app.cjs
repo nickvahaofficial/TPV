@@ -18,6 +18,23 @@ await action('move',first);await action('move',first);assert.equal(find(first).m
 quick();settings();space();guide();login();assert.equal(JSON.parse(localStorage.getItem(localKey)).tasks.length,5)
 })()`);
 if(process.argv[2]){ctx.payload=JSON.parse(fs.readFileSync(process.argv[2]));run("data=C.valid(payload);for(let i=0;i<6;i++)go(i);assert.equal(tasks().length,65)")}
+await run(`(async()=>{
+ space();
+ let release;
+ const pending=exclusiveRequest(()=>new Promise(resolve=>{release=resolve}));
+ $('close').onclick();
+ assert.equal($('modal').open,true);
+ let blocked=false;
+ $('modal').oncancel({preventDefault(){blocked=true}});
+ assert.ok(blocked);
+ await assert.rejects(exclusiveRequest(()=>true));
+ release('ok');
+ assert.equal(await pending,'ok');
+ await assert.rejects(exclusiveRequest(async()=>{throw Error('offline')}));
+ assert.equal(busy,false);
+ $('close').onclick();
+ assert.equal($('modal').open,false)
+})()`);
 ctx.fetch=async(url,o)=>{ctx.last=[url,o];return {ok:true,json:async()=>url.includes('verify')?{access_token:'example'}:o.method==='GET'?[{revision:7,payload:{format:1,tasks:[]}}]:[]}};
 await run("Cloud.login('user@example.invalid','000000')");
 await assert.rejects(run('Cloud.save(data)'),/другом устройстве/);assert(ctx.last[0].includes('revision=eq.7'));
