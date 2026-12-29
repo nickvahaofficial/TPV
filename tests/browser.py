@@ -16,7 +16,8 @@ Path('shots').mkdir(exist_ok=True)
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome')
  for width,height in [(1440,950),(390,844),(320,740)]:
-  t=b.new_page(viewport=dict(width=width,height=height))
+  context=b.new_context(viewport=dict(width=width,height=height))
+  t=context.new_page()
   errors=[]
   t.on('pageerror',lambda e:errors.append(str(e)))
   t.set_default_timeout(5000)
@@ -151,7 +152,43 @@ with sync_playwright() as p:
       const image=new Image();image.src='icon-'+size+'.png';await image.decode();
       return image.naturalWidth===size && image.naturalHeight===size
     }""",size)
+   # Local TLS smoke test. No external accounts or data.
+   import ssl, tempfile, subprocess
+   with tempfile.TemporaryDirectory() as tmp:
+    cert=tmp+'/server.pem'
+    key=tmp+'/key.pem'
+    subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert],check=True,stderr=subprocess.DEVNULL)
+    tls=ThreadingHTTPServer(('127.0.0.1',0),partial(ShellHandler,directory='web'))
+    config=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    config.load_cert_chain(cert,key)
+    tls.socket=config.wrap_socket(tls.socket,server_side=True)
+    Thread(target=tls.serve_forever,daemon=True).start()
+    tab=b.new_page(ignore_https_errors=True)
+    tab.set_default_timeout(8000)
+    tab.goto('https://127.0.0.1:%s/'%tls.server_port)
+    assert tab.evaluate("isSecureContext && location.protocol==='https:'")
+    tab.evaluate("navigator.serviceWorker.ready.then(()=>true)")
+    tab.reload()
+    tab.wait_for_function('navigator.serviceWorker.controller !== null')
+    report=tab.evaluate("""async()=>{
+      let result={};
+      for(let n of [65,1000]){
+        let start=performance.now();
+        await commit(Array.from({length:n},(_,i)=>Core.make('Пример '+i)));
+        go(1);
+        if(document.querySelectorAll('.card').length!==n)throw Error('missing rows');
+        result[n]={renderMs:performance.now()-start,height:document.body.offsetHeight};
+        start=performance.now();
+        document.getElementById('search').value='Пример 64';
+        render();
+        result[n].searchMs=performance.now()-start;
+      }
+      return result
+    }""")
+    Path('shots/perf.json').write_text(json.dumps(report))
+    tab.close()
+    tls.shutdown()
   assert not errors,errors
-  t.close()
+  context.close()
  b.close()
 server.shutdown()
