@@ -90,7 +90,7 @@ class _Wheel extends State<Wheel>{
  Widget dial(int n,FixedExtentScrollController sc,ValueChanged<int> change)=>Expanded(child:CupertinoPicker(
  scrollController:sc,itemExtent:48,looping:true,magnification:1.15,useMagnifier:true,
  selectionOverlay:CupertinoPickerDefaultSelectionOverlay(background:accent(context).withOpacity(.17)),
- onSelectedItemChanged:change,children:[for(int i=0;i<n;i++)Center(child:Text(two(i),style:TextStyle(fontWeight:FontWeight.w600,fontSize:27,color:Theme.of(context).colorScheme.onSurface,fontFeatures:const [FontFeature.tabularFigures()]))) ]));
+ onSelectedItemChanged:change,children:[for(int i=0;i<n;i++)Center(child:Text(two(i),style:TextStyle(inherit:false,fontFamily:'Roboto',fontWeight:FontWeight.w600,fontSize:27,color:Theme.of(context).colorScheme.onSurface,fontFeatures:const [FontFeature.tabularFigures()]))) ]));
  @override Widget build(BuildContext c)=>col([heading('Во сколько начать?'),gap,
  const Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[Text('Часы'),Text('Минуты')]),
  SizedBox(height:215,child:Row(children:[dial(24,hc,(i)=>setState(()=>h=i)),heading(':'),dial(60,mc,(i)=>setState(()=>m=i))])),

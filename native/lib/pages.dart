@@ -51,9 +51,9 @@ extension Pages on Home{
    ])),
    const SizedBox(height:7),
    group([
-    if(open)FilledButton.tonal(onPressed:()=>start(t),child:Text(wait?'Условия':active?'Пауза':t['status']==5?'Продолжить':'В работу')),
+    if(open)FilledButton.tonal(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12)),onPressed:()=>start(t),child:Text(wait?'Условия':active?'Пауза':t['status']==5?'Продолжить':'В работу')),
     if(open)OutlinedButton(onPressed:()=>edit(t,true,t['plan']==''&&plan?selected:null),child:Text(t['plan']==''?'Назначить дату':plan?'Перенести':'${stamp(t['plan'])} $time')),
-    TextButton(onPressed:()=>finish(t),child:Text(open?'Завершить':'Вернуть')),
+    TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:5)),onPressed:()=>finish(t),child:Text(open?'Завершить':'Вернуть')),
     if(!plan)PopupMenuButton<int>(tooltip:'Приоритет',onSelected:(p)=>put({...t,'urg':p,'rank':DateTime.now().millisecondsSinceEpoch}),
       itemBuilder:(_)=>[for(int i=0;i<3;i++)PopupMenuItem(value:i,child:priority(i))],
       child:Padding(padding:const EdgeInsets.all(7),child:Row(mainAxisSize:MainAxisSize.min,children:[priority(t['urg']),const Icon(Icons.expand_more,size:17)])))
@@ -94,7 +94,7 @@ extension Pages on Home{
     final rows=free.where((t)=>(p<0||p==t['urg'])&&'${t['group']} ${t['title']}'.toLowerCase().contains(q.toLowerCase())).toList();
     return SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(14,0,14,MediaQuery.viewInsetsOf(c).bottom),child:SizedBox(height:MediaQuery.sizeOf(c).height*.78,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
      heading('Без даты · ${rows.length}'),gap,field('Поиск по названию или разделу','',(v)=>set(()=>q=v)),
-     SizedBox(height:48,child:ListView(scrollDirection:Axis.horizontal,children:[for(int i=-1;i<3;i++)Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:i<0?const Text('Все'):priority(i),selected:i==p,onSelected:(_)=>set(()=>p=i)))])),
+     SizedBox(height:48,child:ListView(scrollDirection:Axis.horizontal,children:[for(int i=-1;i<3;i++)Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(padding:const EdgeInsets.symmetric(horizontal:3),labelPadding:const EdgeInsets.symmetric(horizontal:5),showCheckmark:false,label:i<0?const Text('Все'):priority(i),selected:i==p,onSelected:(_)=>set(()=>p=i)))])),
      Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(_,i){
       final t=rows[i];return InkWell(onTap:()=>Navigator.pop(c,t),child:tile(c,t,col([
        group([priority(t['urg']),Text('${t['minutes']} мин'),Text(t['group'])]),

@@ -50,6 +50,22 @@ jobs:
       - if: runner.os == 'Windows' && hashFiles('native/pubspec.yaml') != ''
         working-directory: native
         run: flutter build windows --release
+      - if: runner.os == 'Windows'
+        name: Check Windows process startup
+        continue-on-error: true
+        working-directory: native/build/windows/x64/runner/Release
+        shell: pwsh
+        run: |
+          $proc = Start-Process -FilePath (Resolve-Path ./tpv.exe) -PassThru
+          try {
+            Start-Sleep -Seconds 7
+            $proc.Refresh()
+            if ($proc.HasExited -or $proc.MainWindowHandle -eq 0) { throw 'TPV window did not open' }
+            Write-Output "TPV window opened, responding = $($proc.Responding)"
+            if (!$proc.Responding) { throw 'TPV not responding' }
+          } finally {
+            if (!$proc.HasExited) { $proc.Kill() }
+          }
       - if: hashFiles('native/pubspec.yaml') != ''
         uses: actions/upload-artifact@v4
         with:

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +54,9 @@ void main(){
   await tester.pumpAndSettle();
   await tester.tap(find.text('Без времени').last);
   await capture('wheel');
+  await tester.timedDrag(find.byType(CupertinoPicker).last,const Offset(0,-100),const Duration(milliseconds:700));
+  await capture('scrolled');
+  expect(find.text('Выбрать 09:00'),findsNothing);
   await tester.tap(find.text('Оставить без времени'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Закрыть').last);
