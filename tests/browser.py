@@ -19,6 +19,7 @@ with sync_playwright() as p:
   assert t.locator('body').evaluate('(el)=>el.scrollWidth<=innerWidth')
   t.locator('#hero [data-act=start]').click()
   t.locator('[data-act=timer]').click()
+  t.once("dialog",lambda prompt:prompt.accept())
   t.locator('#hero [data-act=toggle]').click()
   t.locator('#add').click()
   t.locator('[name=title]').fill('Контрольный пример <b>текст</b>')

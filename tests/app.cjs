@@ -1,0 +1,25 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+let storage=new Map(),els=new Map();
+function element(){return {innerHTML:'',value:'',style:{setProperty(){}},textContent:'',open:false,close(){this.open=false},showModal(){this.open=true},replaceChildren(){},getContext(){return null}}}
+const html=fs.readFileSync('web/index.html','utf8');
+for(const [,id] of html.matchAll(/id="(.*?)"/g))els.set(id,element());
+const ctx=vm.createContext({crypto,TextEncoder,document:{body:element(),getElementById:id=>els.get(id),addEventListener(){},querySelector(){return null}},navigator:{},location:{protocol:'file:'},window:{addEventListener(){},scrollTo(){}},setInterval(){},clearInterval(){},clearTimeout(){},setTimeout(){},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},confirm:()=>true,assert,console,AbortSignal});
+const run=s=>vm.runInContext(s,ctx);
+for(const f of ['core','cloud','app'])run(fs.readFileSync('web/'+f+'.js','utf8'));
+(async()=>{
+await run(`(async()=>{
+assert.equal(tasks().length,4);assert.ok($('hero').innerHTML.includes('портфолио'));
+let first=tasks()[0].id;await action('start',first);assert.equal(find(first).status,1);
+await action('toggle',first);assert.equal(find(first).status,2);
+for(let i=0;i<6;i++){go(i);assert.ok($('list').innerHTML.length>0)}
+await put(C.make('<img onerror="bad">'));go(1);assert(!$('list').innerHTML.includes('<img'));
+edit(find(first));assert($('fields').innerHTML.includes('История'));$('modal').close();
+await action('move',first);await action('move',first);assert.equal(find(first).moves,2);assert($('modal').open);$('modal').close();
+quick();settings();space();guide();login();assert.equal(JSON.parse(localStorage.getItem(localKey)).tasks.length,5)
+})()`);
+if(process.argv[2]){ctx.payload=JSON.parse(fs.readFileSync(process.argv[2]));run("data=C.valid(payload);for(let i=0;i<6;i++)go(i);assert.equal(tasks().length,65)")}
+ctx.fetch=async(url,o)=>{ctx.last=[url,o];return {ok:true,json:async()=>url.includes('verify')?{access_token:'example'}:o.method==='GET'?[{revision:7,payload:{format:1,tasks:[]}}]:[]}};
+await run("Cloud.login('user@example.invalid','000000')");
+await assert.rejects(run('Cloud.save(data)'),/другом устройстве/);assert(ctx.last[0].includes('revision=eq.7'));
+console.log('UI logic with simulated DOM, storage and conflict response OK')
+})().catch(e=>{console.error(e);process.exitCode=1});
