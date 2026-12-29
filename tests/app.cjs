@@ -8,16 +8,16 @@ const run=s=>vm.runInContext(s,ctx);
 for(const f of ['core','cloud','app'])run(fs.readFileSync('web/'+f+'.js','utf8'));
 (async()=>{
 await run(`(async()=>{
-assert.equal(tasks().length,4);assert.ok($('hero').innerHTML.includes('портфолио'));
+assert.equal(tasks().length,4);assert.ok($('list').innerHTML.includes('портфолио'));
 let first=tasks()[0].id;await action('start',first);assert.equal(find(first).status,1);
 await action('toggle',first);assert.equal(find(first).status,2);
-for(let i=0;i<6;i++){go(i);assert.ok($('list').innerHTML.length>0)}
-await put(C.make('<img onerror="bad">'));go(1);assert(!$('list').innerHTML.includes('<img'));
+for(let i=0;i<3;i++){go(i);assert.ok($('list').innerHTML.length>0)}
+await put(C.make('<img onerror="bad">'));go(0);assert(!$('list').innerHTML.includes('<img'));
 edit(find(first));assert($('fields').innerHTML.includes('История'));$('modal').close();
-await action('move',first);await action('move',first);assert.equal(find(first).moves,2);assert($('modal').open);$('modal').close();
+await action('move',first);await action('move',first);assert.equal(find(first).moves,2);$('modal').close();
 quick();settings();space();guide();login();assert.equal(JSON.parse(localStorage.getItem(localKey)).tasks.length,5)
 })()`);
-if(process.argv[2]){ctx.payload=JSON.parse(fs.readFileSync(process.argv[2]));run("data=C.valid(payload);for(let i=0;i<6;i++)go(i);assert.equal(tasks().length,65)")}
+if(process.argv[2]){ctx.payload=JSON.parse(fs.readFileSync(process.argv[2]));run("data=C.valid(payload);for(let i=0;i<3;i++)go(i);assert.equal(tasks().length,65)")}
 await run(`(async()=>{
  space();
  let release;

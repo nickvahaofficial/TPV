@@ -17,7 +17,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 Path('shots').mkdir(exist_ok=True)
 with sync_playwright() as p:
  b=p.chromium.launch(channel='chrome')
- for width,height in [(1440,950),(390,844),(320,740)]:
+ for width,height in [(1360,612),(1440,950),(390,844),(320,740)]:
   context=b.new_context(viewport=dict(width=width,height=height))
   t=context.new_page()
   errors=[]
@@ -27,14 +27,27 @@ with sync_playwright() as p:
   t.screenshot(path='shots/home-%s.png'%width)
   print('VIEW',width,errors,flush=True)
   assert t.locator('body').evaluate('(el)=>el.scrollWidth<=innerWidth')
-  t.locator('#hero [data-act=start]').click()
-  t.locator('[data-act=timer]').click()
+  assert t.locator('aside').evaluate('(el)=>el.scrollHeight<=el.clientHeight+1')
+  t.locator('.card').filter(has_text='Разобрать заметки').locator('select').select_option('0')
+  assert 'Разобрать заметки' in t.locator('.card').first.inner_text()
+  t.locator('.card').filter(has_text='Собрать портфолио').locator('.work').click()
+  t.locator('.card').filter(has_text='Разобрать заметки').locator('.work').click()
+  assert t.locator('.active').count()==2
+  t.locator('.card').filter(has_text='Разобрать заметки').locator('.work').click()
+  assert t.locator('.active').count()==1 and 'На паузе' in t.locator('#list').inner_text()
   t.once("dialog",lambda prompt:prompt.accept())
-  t.locator('#hero [data-act=toggle]').click()
+  t.locator('.active .complete').click()
   t.locator('#add').click()
+  t.screenshot(path='shots/add-%s.png'%width)
   t.locator('[name=title]').fill('Контрольный пример <b>текст</b>')
+  t.locator('[name=urg]').select_option('0')
+  t.locator('[name=plan]').fill(t.evaluate('day()'))
+  t.locator('[name=time]').fill('09:35')
+  t.locator('[name=study]').check()
   t.locator('#submit').click()
   t.reload()
+  t.locator('#tabs [data-id=study]').click()
+  assert 'Контрольный пример' in t.locator('#list').inner_text()
   t.locator('#search').fill('Контрольный пример')
   assert t.locator('.info b').count()==0
   t.locator('.info').click()
@@ -42,6 +55,17 @@ with sync_playwright() as p:
   t.screenshot(path='shots/edit-%s.png'%width)
   t.locator('#submit').click()
   t.locator('[data-act=view][data-id="2"]').click()
+  t.screenshot(path='shots/report-%s.png'%width)
+  assert 'Выполнено' in t.locator('#list').inner_text()
+  t.locator('nav [data-id="1"]').click()
+  assert '09:35' in t.locator('.agenda').first.inner_text()
+  t.locator('#assign').select_option(index=1)
+  t.locator('[data-act=assign]').click()
+  assert t.locator('.agendaBody .card').count()>=3
+  t.locator('[data-act=dated]').click()
+  assert t.locator('[name=plan]').input_value()==t.evaluate('day()')
+  t.locator('#close').click()
+  t.locator('#toast').wait_for(state='hidden')
   t.screenshot(path='shots/calendar-%s.png'%width)
   assert t.locator('.month button').count()>=28
   t.locator('#account:visible, #mobileCloud:visible').first.click()
@@ -107,12 +131,15 @@ with sync_playwright() as p:
   t.reload()
   if width<850:
    assert t.locator('nav').evaluate('(n)=>n.scrollWidth<=n.clientWidth')
-   t.locator('[data-act=more]').click()
-   t.locator('.more [data-act=installInfo]').click()
+   t.locator('#settings').click()
+   t.locator('[data-act=installInfo]').click()
    assert 'Установка' in t.locator('#title').inner_text()
    t.locator('#close').click()
   t.locator('nav [data-id="1"]').click()
-  t.locator('#groups button').nth(1).click()
+  t.locator('.miniLogo:visible,.brand:visible').first.click()
+  assert t.locator('#heading').inner_text()=='Мои задачи'
+  t.locator('#group').select_option(index=1)
+  t.locator('#group').select_option(index=0)
   assert t.locator('#list .info').count()>0
   t.locator('#search').fill('Восстановлено')
   t.locator('.info').first.click()
@@ -136,7 +163,9 @@ with sync_playwright() as p:
   t.emulate_media(reduced_motion='reduce')
   for theme in ['light','black']:
    t.locator('#settings:visible, #prefs:visible').first.click()
+   assert t.locator('[name=accent]').count()==12
    t.locator('[name=theme]').select_option(theme)
+   t.locator('.colors label').nth(4).click()
    t.locator('#submit').click()
    t.locator('body.'+theme).wait_for()
    assert t.evaluate("document.body.scrollWidth<=innerWidth")
@@ -192,7 +221,7 @@ with sync_playwright() as p:
       for(let n of [65,1000]){
         let start=performance.now();
         await commit(Array.from({length:n},(_,i)=>Core.make('Пример '+i)));
-        go(1);
+        go(0);
         if(document.querySelectorAll('.card').length!==n)throw Error('missing rows');
         result[n]={renderMs:performance.now()-start,height:document.body.offsetHeight};
         start=performance.now();
