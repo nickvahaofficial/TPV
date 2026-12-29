@@ -7,7 +7,7 @@ server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,dire
 Thread(target=server.serve_forever,daemon=True).start()
 Path('shots').mkdir(exist_ok=True)
 with sync_playwright() as p:
- b=p.chromium.launch()
+ b=p.chromium.launch(channel='chrome')
  for width,height in [(1440,950),(390,844),(320,740)]:
   t=b.new_page(viewport=dict(width=width,height=height))
   errors=[]
