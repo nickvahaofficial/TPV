@@ -37,6 +37,10 @@ with sync_playwright() as p:
   assert t.locator('.active').count()==1 and 'На паузе' in t.locator('#list').inner_text()
   t.once("dialog",lambda prompt:prompt.accept())
   t.locator('.active .complete').click()
+  t.locator('.card [data-act=release]').first.wait_for()
+  t.once('dialog',lambda prompt:prompt.accept())
+  t.locator('.card [data-act=release]').first.click()
+  assert t.locator('[data-act=release]').count()==0
   t.locator('#add').click()
   t.screenshot(path='shots/add-%s.png'%width)
   t.locator('[name=title]').fill('Контрольный пример <b>текст</b>')
@@ -46,7 +50,10 @@ with sync_playwright() as p:
   t.locator('[name=study]').check()
   t.locator('#submit').click()
   t.reload()
-  t.locator('#tabs [data-id=study]').click()
+  if width<=850:
+   t.locator('#mobileFilter').select_option('study')
+  else:
+   t.locator('#tabs [data-id=study]').click()
   assert 'Контрольный пример' in t.locator('#list').inner_text()
   t.locator('#search').fill('Контрольный пример')
   assert t.locator('.info b').count()==0
@@ -58,14 +65,17 @@ with sync_playwright() as p:
   t.screenshot(path='shots/report-%s.png'%width)
   assert 'Выполнено' in t.locator('#list').inner_text()
   t.locator('nav [data-id="1"]').click()
-  assert '09:35' in t.locator('.agenda').first.inner_text()
+  assert '09:35' in t.locator('.agendaBody').inner_text()
+  t.locator('.month button').first.click()
+  assert '09:35' in t.locator('.agendaBody').inner_text()
+  t.locator('.picker>button').click()
   t.locator('#assign').select_option(index=1)
   t.locator('[data-act=assign]').click()
   assert t.locator('.agendaBody .card').count()>=3
   t.locator('[data-act=dated]').click()
   assert t.locator('[name=plan]').input_value()==t.evaluate('day()')
   t.locator('#close').click()
-  t.locator('#toast').wait_for(state='hidden')
+  t.locator('nav [data-id="1"]').click()
   t.screenshot(path='shots/calendar-%s.png'%width)
   assert t.locator('.month button').count()>=28
   t.locator('#account:visible, #mobileCloud:visible').first.click()
@@ -166,6 +176,7 @@ with sync_playwright() as p:
    assert t.locator('[name=accent]').count()==12
    t.locator('[name=theme]').select_option(theme)
    t.locator('.colors label').nth(4).click()
+   if theme=='light':t.screenshot(path=f'shots/themes-{width}.png')
    t.locator('#submit').click()
    t.locator('body.'+theme).wait_for()
    assert t.evaluate("document.body.scrollWidth<=innerWidth")

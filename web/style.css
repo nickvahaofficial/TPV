@@ -117,3 +117,26 @@ h2{font-size:17px}.flex{flex-wrap:wrap}th,td{font-size:12px}th:first-child{width
 @media(max-width:360px){h1{font-size:18px}.tools button{padding-inline:6px;font-size:12px}main{padding-inline:9px}.card{padding:8px}.actions>*{font-size:11px}.picker>small{display:block;margin:3px 0}.metrics strong{font-size:19px}}
 @media(max-height:440px){dialog .flex,.save{position:static}dialog{scroll-padding:0}}
 
+
+#mobileFilter{display:none}
+@media(max-width:850px){
+ #tabs button{display:none}
+ #mobileFilter{display:block;width:100%;font-size:14px;min-height:41px;background:var(--surface);color:var(--a);font-weight:650}
+ #tabs{margin:7px 0 13px}
+ .card [data-act=release],.card [data-act=edit]:not(.info){overflow-wrap:anywhere}
+}
+@media(max-width:420px){
+ .dates{grid-template-columns:1fr}
+ .listTitle small{font-size:11px}
+ .actions{grid-template-columns:1.2fr 1fr 1.12fr}
+ .actions>*{overflow-wrap:anywhere}
+ .actions [data-act=release]{line-height:1.18}
+}
+@media(max-width:345px){
+ .actions{grid-template-columns:1fr 1fr}
+ .actions .prio{grid-row:1;grid-column:1/-1;text-align:center;min-height:36px}
+}
+@media(min-width:851px){
+ .night:not(.flat) #sky{position:absolute;top:345px;left:0;margin:0;width:100%;height:clamp(0px,100dvh - 485px,200px);pointer-events:none}
+}
+@media(min-width:851px) and (max-height:510px){#side{display:none}}

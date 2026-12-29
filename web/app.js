@@ -26,12 +26,12 @@ async function commit(list){
 }
 function put(t){return commit(find(t.id)?tasks().map(x=>x.id===t.id?t:x):[...tasks(),t])}
 function art(){
- const canvas=$('sky');if(!canvas||prefs.flat||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;let ctx=canvas.getContext('2d'),w=canvas.width=Math.min(2100,canvas.clientWidth*2),h=canvas.height=Math.min(1150,canvas.clientHeight*2);if(!w||!h||!ctx)return;
+ const canvas=$('sky');if(!canvas||!canvas.clientWidth||prefs.flat||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;let ctx=canvas.getContext('2d'),w=canvas.width=Math.min(2100,canvas.clientWidth*2),h=canvas.height=Math.min(1150,canvas.clientHeight*2);if(!w||!h||!ctx)return;
  let seed=46,random=()=>((seed=seed*16807%2147483647)/2147483647);
  const glow=(x,y,r,c)=>{let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c);g.addColorStop(1,'transparent');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,2*r,2*r)};
  ctx.fillStyle='#090d22';ctx.fillRect(0,0,w,h);glow(w*.75,h*.7,w*.59,'#6246c6');glow(w*.95,h*.04,h*.83,'#17608c');
  for(let i=0;i<650;i++){let x=random()*w,y=random()*h;ctx.fillStyle='rgba(213,236,255,'+random()+')';ctx.fillRect(x,y,2,2);if(i%27===0)glow(x,y,8,'#cffcff')}
- let x=w*.52,y=h*.51,r=Math.min(w*.27,h*.33);ctx.translate(x,y);ctx.rotate(-.35);glow(0,0,r*1.55,'#78cfff');
+ let x=w*.52,y=h*.51,r=Math.min(w*.25,h*.31);ctx.translate(x,y);ctx.rotate(-.35);glow(0,0,r*1.55,'#78cfff');
  function rings(front){for(let i=0;i<95;i++){let a=r*(1.14+random()*.86);ctx.strokeStyle='rgba(167,195,255,'+random()*.32+')';ctx.lineWidth=random()*3;ctx.beginPath();ctx.ellipse(0,0,a,a*.21,0,front?0:Math.PI,front?Math.PI:Math.PI*2);ctx.stroke()}}
  rings(false);let g=ctx.createRadialGradient(r*.4,r*.4,r*.2,0,0,r);[['0','#070c20'],['.59','#121837'],['.83','#434886'],['.964','#778eed'],['1','#b7ffff']].forEach(([v,c])=>g.addColorStop(+v,c));ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.save();ctx.clip();for(let j=0;j<190;j++){ctx.fillStyle='rgba(115,151,255,'+random()*.067+')';ctx.fillRect(-r,(random()*2-1)*r,r*2,random()*5)}ctx.restore();rings(true);glow(-r*.55,-r*.81,r*.36,'#b8ffff')
 }
@@ -74,13 +74,15 @@ function card(t){
  const name='<span class="name">'+(t.key?'<span class="star">★ </span>':'')+esc(t.title)+'</span>';
  const state='<span class="state">'+status(t)+'</span>';
  const right='<select class="prio" data-priority="'+t.id+'" aria-label="Приоритет — '+esc(t.title)+'">'+priority.map((v,n)=>'<option value="'+n+'" '+(n===t.urg?'selected':'')+'>'+v+'</option>').join('')+'</select>';
- const controls=open?(blocked?btn('Условия','edit',t.id):btn(active?'Ⅱ Пауза':t.status===5?'Продолжить':'В работу','start',t.id,'work'))+btn('Завершить','toggle',t.id,'complete'):btn('Вернуть','toggle',t.id);
+ const controls=open?(blocked?(t.wait?btn('Снять ожидание','release',t.id):btn('Зависимость','edit',t.id)):btn(active?'Ⅱ Пауза':t.status===5?'Продолжить':'В работу','start',t.id,'work'))+btn('Завершить','toggle',t.id,'complete'):btn('Вернуть','toggle',t.id);
  return '<article class="card p'+t.urg+(active?' active':'')+(open?'':' closed')+'" data-row="'+t.id+'">'+
  btn('<span class="meta">'+state+clock+'<span class="'+(overdue(t)?'late':'')+'">'+esc(hints.join('  ·  '))+'</span></span>'+name+(info?'<small>'+esc(info)+'</small>':''),'edit',t.id,'info')+
  '<div class="actions">'+controls+right+'</div></article>'
 }
 function tabs(list){
- return Object.keys(matches).map(k=>btn(labels[k]+' <span>'+list.filter(matches[k]).length+'</span>','filter',k,filter===k?'on':'')).join('')
+ const counts=Object.keys(matches).map(k=>[k,list.filter(matches[k]).length]);
+ return counts.map(([k,n])=>btn(labels[k]+' <span>'+n+'</span>','filter',k,filter===k?'on':'')).join('')+
+ '<select id="mobileFilter" aria-label="Статус или метка">'+counts.map(([k,n])=>'<option value="'+k+'" '+(k===filter?'selected':'')+'>'+labels[k]+' · '+n+'</option>').join('')+'</select>'
 }
 function reset(){
  filter='open';$('search').value='';$('filter').value='';$('group').value=''
@@ -118,12 +120,12 @@ function calendar(){
  for(let i=1;i<=n;i++){
   const iso=day(new Date(y,m,i)),rows=items.filter(t=>scheduled(t,iso)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||C.compare(a,b));
   grid+=btn(i+(rows.length?'<sup>'+rows.length+'</sup>':''),'day',iso,(selected===iso?'on ':'')+(iso===day()?'now':''));
-  if(rows.length)agenda+='<section class="agenda">'+btn(human(iso,{weekday:'short',day:'numeric',month:'long'}),'day',iso,iso===selected?'picked':'')+rows.map(t=>btn('<span>'+[iso===t.plan?t.time||'План':'',iso===t.due?'Срок':'',iso===t.review?'Проверка':''].filter(Boolean).join(' · ')+'</span>'+esc(t.title)+(t.status===2?' ✓':''),'edit',t.id,'event p'+t.urg)).join('')+'</section>'
+  if(rows.length&&iso!==selected)agenda+='<section class="agenda">'+btn(human(iso,{weekday:'short',day:'numeric',month:'long'}),'day',iso,iso===selected?'picked':'')+rows.map(t=>btn('<span>'+[iso===t.plan?t.time||'План':'',iso===t.due?'Срок':'',iso===t.review?'Проверка':''].filter(Boolean).join(' · ')+'</span>'+esc(t.title)+(t.status===2?' ✓':''),'edit',t.id,'event p'+t.urg)).join('')+'</section>'
  }
  const todayRows=items.filter(t=>scheduled(t,selected)).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||C.compare(a,b));
  return '<div class="schedule"><section class="panel picker">'+monthHead(selected)+grid+'</div>'+btn('Сегодня','day',day())+'<small>Цифра рядом с датой — число задач</small></section><div class="agendaBody"><div class="flex"><h2>'+human(selected,{weekday:'short',day:'numeric',month:'long'})+'</h2>'+btn('+ На эту дату','dated')+'</div>'+
  (plans.length?'<div class="assign"><select id="assign" aria-label="Задача без даты"><option value="">Без даты · '+plans.length+'</option>'+plans.map(t=>'<option value="'+t.id+'">'+esc(t.title)+'</option>').join('')+'</select>'+btn('Назначить','assign')+'</div>':'')+
- (todayRows.map(card).join('')||'<p class="empty">На этот день ничего не назначено</p>')+'<h2>Расписание на месяц</h2>'+(agenda||'<p>Пока нет задач с датами. Выбери день и назначь задачу из списка выше.</p>')+'</div></div>'
+ (todayRows.map(card).join('')||'<p class="empty">На этот день ничего не назначено</p>')+(agenda?'<h2>Другие дни месяца</h2>'+agenda:todayRows.length?'':'<p>Выбери день и назначь задачу из списка выше или создай новую.</p>')+'</div></div>'
 }
 function modal(title,html,fn,button='Сохранить'){
  if(busy){say('Идёт синхронизация');return}
@@ -158,7 +160,7 @@ function edit(t=C.make('')){
  let u={...t};
  for(const k of ['title','next','group','plan','time','due','wait','review','dep','note','reward'])u[k]=f.get(k).trim();
  u.urg=+f.get('urg');u.minutes=+f.get('minutes');u.key=f.has('key');u.study=f.has('study');
- if(!u.study&&u.group==='Изучение')u.group='Входящие';
+ if(!u.study&&u.group==='Изучение'&&t.group==='Изучение')u.group='Входящие';else if(u.group==='Изучение')u.study=true;
  if(!exists||t.urg!==u.urg)u.rank=Date.now();
  u.steps=t.steps.flatMap((s,i)=>f.has('step'+i)?[{...s,name:f.get('step'+i).trim(),ok:f.has('s'+i)}]:[]);
  if(u.steps.some(s=>!s.name))throw Error('Введи название подзадачи');
@@ -166,12 +168,12 @@ function edit(t=C.make('')){
  if(u.status===1&&C.blocked(u,tasks()))u=C.change(u,5);
  if(t.plan&&u.plan!==t.plan&&C.open(u)){u.moves++;u.log=[...u.log,day()+' · Перенос на '+(u.plan||'без даты')]}
  await put(u);
- if(view===1&&u.plan){selected=u.plan;render()}
+ if(view===1&&(u.plan||u.due||u.review)){selected=u.plan||u.due||u.review;render()}
  else if(!exists||view===0){go(0);if(!C.open(u)){filter=u.status===2?'done':'cancel';render()}reveal(u.id)}
  say(exists?'Сохранено':'Задача добавлена')
  },exists?'Сохранить':'Создать задачу')
 }
-function quick(plan=''){edit(C.make('',{plan,group:$('group').value||'Входящие',study:filter==='study'}))}
+function quick(plan=''){edit(C.make('',{plan,urg:$('filter').value?+$('filter').value:1,group:$('group').value||'Входящие',study:filter==='study'||$('group').value==='Изучение'}))}
 function guide(){modal('Как пользоваться','<p>Нажми название, чтобы изменить задачу. Приоритет справа меняет её место в списке. Начатые задачи закреплены сверху.</p><p>«В работу» запускает счётчик времени. Пауза сохраняет прогресс. Можно выполнять несколько задач параллельно. В разделе «Готово» задачу можно вернуть.</p><p>В календаре выбери дату, затем назначь задачу без даты или создай новую. Условия ожидания меняются в карточке.</p>')}
 function reveal(id){
  const el=document.querySelector('[data-row="'+id+'"]');
@@ -227,7 +229,7 @@ async function action(a,id){
  case 'edit':edit(t);break;
  case 'add':quick();break;
 
- case 'filter':if(view!==0||id==='late'||id==='today'&&view!==0){view=0;reset()}filter=id;render();window.scrollTo(0,0);break;
+ case 'filter':if(view!==0){view=0;reset()}filter=id;render();window.scrollTo(0,0);break;
  case 'dated':quick(selected);break;
  case 'assign':{
   const x=find($('assign').value);
@@ -240,6 +242,12 @@ async function action(a,id){
   const next=day(new Date(d.getFullYear(),d.getMonth()+Number(id),1));
   if(view===2)period=next.slice(0,7);else selected=next;
   render();break
+ }
+ case 'release':{
+  if(!confirm('Больше не ждёшь «'+t.wait+'»? Убрать ожидание и дату проверки?'))return;
+  await put({...t,wait:'',review:'',log:[...t.log,day()+' · Снято ожидание']});
+  if(view===0){filter='open';render();reveal(id)}
+  say('Ожидание снято');break
  }
  case 'start':{
   const pause=t.status===1;
@@ -265,7 +273,7 @@ $('close').onclick=()=>{if(!busy)$('modal').close()};$('add').onclick=()=>quick(
 $('group').onchange=render;
 $('add').onclick=()=>quick(view===1?selected:filter==='today'?day():'');
 document.addEventListener('change',async e=>{
- const el=e.target,id=el.dataset?.priority;if(!id)return;
+ const el=e.target;if(el.id==='mobileFilter'){filter=el.value;render();return}const id=el.dataset?.priority;if(!id)return;
  const t=find(id);if(!t)return;
  try{
   const urg=Number(el.value);
