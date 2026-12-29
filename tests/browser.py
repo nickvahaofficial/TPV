@@ -3,7 +3,14 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
 from threading import Thread
-server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='web'))
+class ShellHandler(SimpleHTTPRequestHandler):
+ def do_GET(self):
+  if getattr(self.server, 'unavailable', False):
+   self.send_error(503)
+   return
+  super().do_GET()
+
+server=ThreadingHTTPServer(('127.0.0.1',0),partial(ShellHandler,directory='web'))
 Thread(target=server.serve_forever,daemon=True).start()
 Path('shots').mkdir(exist_ok=True)
 with sync_playwright() as p:
@@ -78,6 +85,21 @@ with sync_playwright() as p:
   assert 'Проверка без сети' in t.evaluate("localStorage.getItem('tpv.device.1')")
   t.locator('#add').wait_for(state='visible')
   t.context.set_offline(False)
+  t.evaluate("navigator.serviceWorker.ready.then(() => true)")
+  server.unavailable=True
+  try:
+   assert t.reload().status==200
+   assert t.evaluate("fetch('/uncached').then(r=>r.status)")==503
+   t.locator('#add').click()
+   t.locator('[name=title]').fill('Сохранено при сбое')
+   t.locator('#submit').click()
+   t.context.set_offline(True)
+   assert t.reload().status==200
+   t.locator('#search').fill('Сохранено при сбое')
+   assert 'Сохранено при сбое' in t.locator('.info').first.inner_text()
+  finally:
+   t.context.set_offline(False)
+   server.unavailable=False
   assert not errors,errors
   t.close()
  b.close()
