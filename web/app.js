@@ -126,7 +126,7 @@ function guide(){modal('Условные обозначения','<p>🔴 Бли
 async function action(a,id){
  if(busy){say('Идёт синхронизация. Повтори после сохранения.');return}let t=find(id);
  switch(a){
- case 'view':$('modal').close();go(+id);break;
+ case 'view':$('toast').hidden=true;$('modal').close();go(+id);break;
  case 'more':modal('Ещё','<div class="more">'+views.slice(3).map((v,i)=>btn(icon(i+3)+v,'view',i+3)).join('')+btn('Мои данные','space')+btn('Установка','installInfo')+btn('Обозначения','help')+'</div>');break;
  case 'installInfo':installInfo();break;
  case 'install':if(installEvent){const prompt=installEvent;installEvent=null;await prompt.prompt();await prompt.userChoice;installInfo()}break;

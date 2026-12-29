@@ -7,3 +7,9 @@ a.equal(c.change({...x,due:d,plan:d},3).due,d);a.equal(c.change({...x,plan:d},3)
 a.deepEqual(c.queue([{...x,plan:'2027-01-01'}],d),[]);
 let many=Array.from({length:1000},(_,i)=>c.make('Запись '+i));a.deepEqual(c.valid(JSON.parse(JSON.stringify(v(many)))).tasks,many);
 console.log('15 assertions OK');
+const chain=Array.from({length:5000},(_,i)=>c.make('Запись',{id:'t'+i,dep:i?'t'+(i-1):''}));
+a.equal(v(chain).tasks.length,5000);
+a.equal(v([...chain].reverse()).tasks.length,5000);
+a.throws(()=>v([...chain.slice(0,-1),{...x,id:'dangling',dep:'absent'}]),/цикл/);
+a.throws(()=>v([{...chain[0],dep:'t4999'},...chain.slice(1)]),/цикл/);
+console.log('Deep dependency paths OK');

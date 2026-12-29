@@ -11,8 +11,21 @@ function valid(d){
  ids.set(t.id,t);if(t.status===1&&++active>1)throw Error('Сначала поставь текущую задачу на паузу');
  if(t.plan&&t.status!==4){if(dates.has(t.plan))throw Error('На эту дату уже выбрана главная задача');dates.add(t.plan)}
  }
- for(const t of d.tasks){let seen=new Set([t.id]),k=t.dep;while(k){if(!ids.has(k)||seen.has(k))throw Error('Проверь связи — цикл или отсутствующая задача');seen.add(k);k=ids.get(k).dep}
- if(t.status===1&&blocked(t,d.tasks))throw Error('Сначала разреши зависимость или убери ожидание')}
+ // Every task has at most one predecessor. Reuse verified paths without recursion.
+ const verified=new Set();
+ for(const t of d.tasks){
+  if(!verified.has(t.id)){
+   const path=new Set();
+   let k=t.id;
+   while(k&&!verified.has(k)){
+    if(!ids.has(k)||path.has(k))throw Error('Проверь связи — цикл или отсутствующая задача');
+    path.add(k);
+    k=ids.get(k).dep;
+   }
+   for(const id of path)verified.add(id);
+  }
+  if(t.status===1&&blocked(t,d.tasks))throw Error('Сначала разреши зависимость или убери ожидание')
+ }
  if(new TextEncoder().encode(JSON.stringify(d)).length>1800000)throw Error('Слишком большой объём данных');
  return d
 }

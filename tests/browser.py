@@ -16,7 +16,7 @@ server=ThreadingHTTPServer(('127.0.0.1',0),partial(ShellHandler,directory='web')
 Thread(target=server.serve_forever,daemon=True).start()
 Path('shots').mkdir(exist_ok=True)
 with sync_playwright() as p:
- b=p.chromium.launch(channel='chrome',args=['--allow-insecure-localhost'])
+ b=p.chromium.launch(channel='chrome')
  for width,height in [(1440,950),(390,844),(320,740)]:
   context=b.new_context(viewport=dict(width=width,height=height))
   t=context.new_page()
@@ -170,7 +170,13 @@ with sync_playwright() as p:
     config=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     config.load_cert_chain(cert,key)
     Thread(target=tls.serve_forever,daemon=True).start()
-    tab=b.new_page(ignore_https_errors=True)
+    import hashlib,base64
+    public=subprocess.check_output(['openssl','pkey','-in',key,'-pubout','-outform','DER'])
+    fingerprint=base64.b64encode(hashlib.sha256(public).digest()).decode()
+    # Trust only the ephemeral test key within this disposable browser profile.
+    profile=p.chromium.launch_persistent_context(tmp+'/profile',channel='chrome',
+       args=['--ignore-certificate-errors-spki-list='+fingerprint])
+    tab=profile.new_page()
     tab.set_default_timeout(8000)
     print("Checking loopback TLS",flush=True)
     tab.goto('https://127.0.0.1:%s/'%tls.server_port)
@@ -178,6 +184,9 @@ with sync_playwright() as p:
     tab.evaluate("Promise.race([navigator.serviceWorker.ready.then(()=>true),new Promise((_,fail)=>setTimeout(()=>fail(Error('SW timeout')),9000))])")
     tab.reload()
     tab.wait_for_function('navigator.serviceWorker.controller !== null')
+    inspector=profile.new_cdp_session(tab)
+    info=inspector.send('Page.getInstallabilityErrors')
+    Path('shots/profile.json').write_text(json.dumps(info))
     report=tab.evaluate("""async()=>{
       let result={};
       for(let n of [65,1000]){
@@ -194,7 +203,7 @@ with sync_playwright() as p:
       return result
     }""")
     Path('shots/perf.json').write_text(json.dumps(report))
-    tab.close()
+    profile.close()
     tls.shutdown()
   assert not errors,errors
   context.close()
