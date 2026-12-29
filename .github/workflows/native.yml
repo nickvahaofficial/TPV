@@ -1,0 +1,45 @@
+name: TPV native
+on:
+  push:
+    branches: [feature/tpv-v1]
+    paths: ['native/**', '.github/workflows/native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter doctor -v
+      - if: hashFiles('native/pubspec.yaml') != ''
+        run: python native/tool/bootstrap.py
+      - if: hashFiles('native/pubspec.yaml') != ''
+        working-directory: native
+        run: flutter test
+      - if: runner.os == 'Linux' && hashFiles('native/pubspec.yaml') != ''
+        working-directory: native
+        run: flutter build apk --release --target-platform android-arm64
+      - if: runner.os == 'Windows' && hashFiles('native/pubspec.yaml') != ''
+        working-directory: native
+        run: flutter build windows --release
+      - if: hashFiles('native/pubspec.yaml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: TPV-${{ runner.os }}
+          path: |
+            native/build/app/outputs/flutter-apk/app-release.apk
+            native/build/windows/x64/runner/Release/
+          if-no-files-found: error
