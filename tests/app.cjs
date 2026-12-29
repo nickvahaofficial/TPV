@@ -35,8 +35,27 @@ await run(`(async()=>{
  $('close').onclick();
  assert.equal($('modal').open,false)
 })()`);
-ctx.fetch=async(url,o)=>{ctx.last=[url,o];return {ok:true,json:async()=>url.includes('verify')?{access_token:'example'}:o.method==='GET'?[{revision:7,payload:{format:1,tasks:[]}}]:[]}};
+ctx.fetch=async(url,o)=>{ctx.last=[url,o];return {ok:true,json:async()=>url.includes('verify')?{access_token:'example',user:{id:'alice'}}:o.method==='GET'?[{owner_id:"alice",revision:7,payload:{format:1,tasks:[]}}]:[]}};
 await run("Cloud.login('user@example.invalid','000000')");
 await assert.rejects(run('Cloud.save(data)'),/другом устройстве/);assert(ctx.last[0].includes('revision=eq.7'));
+assert(ctx.last[0].includes('owner_id=eq.alice'));
+const row={owner_id:'alice',revision:8,payload:{format:1,tasks:[]}};
+let response=[{...row,owner_id:'bob'}];
+ctx.fetch=async(url,o)=>{ctx.last=[url,o];return {ok:true,json:async()=>response}};
+await assert.rejects(run('Cloud.read()'),/владельца/);
+response=[row,row];
+await assert.rejects(run('Cloud.read()'),/владельца/);
+response=[{...row,revision:11}];
+await assert.rejects(run('Cloud.save(data)'),/версия/);
+response=[row];
+await run('Cloud.save(data)');
+assert(ctx.last[0].includes('revision=eq.7'));
+ctx.fetch=async()=>({ok:false,status:401});
+await assert.rejects(run('Cloud.read()'),/истекла/);
+await assert.rejects(run('Cloud.logout()'),/истекла/);
+await assert.rejects(run('Cloud.read()'),/Войди снова/);
+ctx.fetch=async()=>({ok:true,json:async()=>({access_token:'example'})});
+await assert.rejects(run("Cloud.login('user@example.invalid','000000')"),/не подтверждён/);
+await assert.rejects(run('Cloud.save(data)'),/Войди снова/);
 console.log('UI logic with simulated DOM, storage and conflict response OK')
 })().catch(e=>{console.error(e);process.exitCode=1});
