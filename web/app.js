@@ -132,4 +132,4 @@ $('close').onclick=()=>{if(!busy)$('modal').close()};$('add').onclick=()=>quick(
 setInterval(()=>{if(!document.hidden&&!$('modal').open&&!busy){if(lastDay!==day()){lastDay=day();render()}if(cloud)refresh().catch(fail)}},30000);
 window.addEventListener('storage',e=>{if(e.key===localKey&&!cloud){if($('modal').open){locked=true;fail(Error('Другая вкладка изменила список. Перезагрузи страницу.'))}else{try{data=C.valid(JSON.parse(e.newValue));localSnapshot=e.newValue;render()}catch{locked=true;warning('Обнови страницу')}}}});
 apply();render();
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>say('Офлайн-режим недоступен'));
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='127.0.0.1'||location.hostname==='localhost'))navigator.serviceWorker.register('./sw.js').catch(()=>say('Офлайн-режим недоступен'));
