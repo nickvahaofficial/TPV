@@ -1,6 +1,6 @@
 import subprocess
 subprocess.run(["node","tests/sessions.cjs"],check=True)
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from functools import partial
@@ -29,7 +29,7 @@ with sync_playwright() as p:
   assert t.locator('body').evaluate('(el)=>el.scrollWidth<=innerWidth')
   assert t.locator('aside').evaluate('(el)=>el.scrollHeight<=el.clientHeight+1')
   t.locator('.card').filter(has_text='Разобрать заметки').locator('select').select_option('0')
-  assert 'Разобрать заметки' in t.locator('.card').first.inner_text()
+  expect(t.locator('.card').first).to_contain_text('Разобрать заметки')
   t.locator('.card').filter(has_text='Собрать портфолио').locator('.work').click()
   t.locator('.card').filter(has_text='Разобрать заметки').locator('.work').click()
   assert t.locator('.active').count()==2
