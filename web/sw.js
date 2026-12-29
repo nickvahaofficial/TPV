@@ -1,6 +1,6 @@
-const nameTPV = 'tpv-shell-04:' + self.registration.scope;
+const nameTPV = 'tpv-shell-05:' + self.registration.scope;
 const files = ['./', './index.html', './style.css', './core.js', './cloud.js',
-  './app.js', './icon.svg', './manifest.webmanifest']
+  './app.js', './icon.svg', './icon-192.png', './icon-512.png', './manifest.webmanifest']
   .map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', event => {
@@ -8,7 +8,7 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.delete('tpv-shell-03:' + self.registration.scope));
+  event.waitUntil(caches.delete('tpv-shell-04:' + self.registration.scope));
 });
 
 async function loadAsset(request) {

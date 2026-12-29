@@ -100,6 +100,57 @@ with sync_playwright() as p:
   finally:
    t.context.set_offline(False)
    server.unavailable=False
+  t.context.set_offline(False)
+  t.reload()
+  if width<850:
+   assert t.locator('nav').evaluate('(n)=>n.scrollWidth<=n.clientWidth')
+   t.locator('[data-act=more]').click()
+   t.locator('.more [data-act=installInfo]').click()
+   assert 'Установка' in t.locator('#title').inner_text()
+   t.locator('#close').click()
+  t.locator('nav [data-id="1"]').click()
+  t.locator('#groups button').nth(1).click()
+  assert t.locator('#list .info').count()>0
+  t.locator('#search').fill('Восстановлено')
+  t.locator('.info').first.click()
+  t.locator('[name=step0]').fill('Новая формулировка')
+  t.locator('#submit').click()
+  t.reload()
+  assert 'Новая формулировка' in t.evaluate("localStorage.getItem('tpv.device.1')")
+  t.locator('#add').click()
+  t.locator('[name=title]').fill('Устаревшая правка')
+  other=t.context.new_page()
+  other.goto(t.url)
+  other.locator('#add').click()
+  other.locator('[name=title]').fill('Из второй вкладки')
+  other.locator('#submit').click()
+  t.wait_for_function("document.getElementById('issue').textContent.length>0")
+  t.locator('#submit').click()
+  raw=t.evaluate("localStorage.getItem('tpv.device.1')")
+  assert 'Из второй вкладки' in raw and 'Устаревшая правка' not in raw
+  other.close()
+  t.reload()
+  t.emulate_media(reduced_motion='reduce')
+  for theme in ['light','black']:
+   t.locator('#settings:visible, #prefs:visible').first.click()
+   t.locator('[name=theme]').select_option(theme)
+   t.locator('#submit').click()
+   t.locator('body.'+theme).wait_for()
+   assert t.evaluate("document.body.scrollWidth<=innerWidth")
+   t.screenshot(path=f'shots/{theme}-{width}.png')
+  if width==1440:
+   import json
+   session=t.context.new_cdp_session(t)
+   manifest=session.send('Page.getAppManifest')
+   assert not [e for e in manifest['errors'] if e.get('critical')]
+   assert json.loads(manifest['data'])['display']=='standalone'
+   info=session.send('Page.getInstallabilityErrors')
+   Path('shots/install.json').write_text(json.dumps(info))
+   for size in [192,512]:
+    assert t.evaluate("""async size=>{
+      const image=new Image();image.src='icon-'+size+'.png';await image.decode();
+      return image.naturalWidth===size && image.naturalHeight===size
+    }""",size)
   assert not errors,errors
   t.close()
  b.close()
