@@ -22,7 +22,10 @@ if 'TaskAlarm' not in xml:
         </intent-filter>
       </receiver>
     </application>''')
- manifest.write_text(xml)
+ manifest.write_text(xml.replace('".TaskAlarm"', '"app.vahainc.tpv.TaskAlarm"').replace('".MainActivity"', '"app.vahainc.tpv.MainActivity"').replace('android:label="TPV"', 'android:label="TPV 104"'))
+gradle=P('android/app/build.gradle.kts')
+gradle.write_text(gradle.read_text().replace('applicationId = "app.vahainc.tpv"', 'applicationId = "app.vahainc.tpv.pilot104"'))
+assert 'app.vahainc.tpv.pilot104' in gradle.read_text()
 shutil.copyfile('tool/MainActivity.kt',next(src.rglob('MainActivity.kt')))
 for f in (src/'res').glob('mipmap-*/ic_launcher.png'):
  shutil.copyfile('../web/icon-192.png',f)

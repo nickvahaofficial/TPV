@@ -20,6 +20,7 @@ class _Editor extends State<Editor>{
   t['title']=title;
   if(!widget.adding)return;
   final found=suggest(title);
+  found['group']=localGroup(title,widget.all,found['group']);
   setState((){found.forEach((k,v){if(!fixed.contains(k))t[k]=v;});});
  }
  Future<void> dayPick(String k)async{
@@ -58,7 +59,7 @@ class _Editor extends State<Editor>{
     gap,
     DropdownButtonFormField<String>(key:ValueKey(t['group']),isExpanded:true,value:t['group'],decoration:const InputDecoration(labelText:'Раздел'),
      items:[for(final s in groups)DropdownMenuItem(value:s,child:Text(s=='+'?'Свой раздел':s,overflow:TextOverflow.ellipsis))],
-     onChanged:(v)=>setState((){t['group']=v;fixed.add('group');})),gap,
+     onChanged:(v)=>setState((){t['group']=v;t['manualGroup']=true;fixed.add('group');})),gap,
     if(t['group']=='+')field('Название раздела',custom,(s)=>custom=s)
    ],
    group([picker('plan','Выбрать дату'),OutlinedButton.icon(icon:const Icon(Icons.schedule,size:18),onPressed:()async{

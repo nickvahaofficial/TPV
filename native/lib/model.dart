@@ -24,7 +24,7 @@ int spent(Task t){
 String duration(int ms){final d=Duration(milliseconds:ms);return '${two(d.inHours)}:${two(d.inMinutes%60)}:${two(d.inSeconds%60)}';}
 List history(Task t,String event)=>[...t['log'],'${nowText()}  ·  $event'].reversed.take(80).toList().reversed.toList();
 Task change(Task t,int code,[String reason=''])=>{
- ...t,'status':code,'spent':spent(t),'started':code==1?DateTime.now().millisecondsSinceEpoch:0,
+ ...t,'focusEnd':0,'status':code,'spent':spent(t),'started':code==1?DateTime.now().millisecondsSinceEpoch:0,
  'done':code==2?today():'','log':history(t,statuses[code]+(reason.isEmpty?'':' · $reason')),
  if(code==1)'notifiedStart':'${t['plan']} ${clock(t)}'
 };
@@ -112,4 +112,63 @@ Task suggest(String title){
  final groups={'Здоровье':'врач|аптек|стоматолог|лекарств|клиник','Спорт':'трениров|фитнес|пробеж','Транспорт':'машин|авто|гибдд','Учёба':'курс|изуч|урок|экзамен','Финансы':'оплат|платёж|долг|кредит','Работа':'резюме|клиент|собеседован|отчёт','Покупки':'купить|магазин','Дом':'убор|ремонт|починить'};
  return {'plan':plan,'time':m==null?'':'${two(int.parse(m[1]!))}:${m[2]}','urg':s.contains('не срочно')?2:s.contains('срочно')?0:1,
  'group':groups.keys.firstWhere((k)=>RegExp(groups[k]!).hasMatch(s),orElse:()=>'Входящие')};
+}
+
+List<Task> combine(List<Task> current,List<Task> incoming){
+ final byId={for(final t in incoming)t['id']:t};
+ final existing=current.map((t)=>t['id']).toSet();
+ return [
+  for(final t in current)
+   if(opened(t)&&t['steps'].isEmpty&&byId[t['id']]?['title']==t['title']&&byId[t['id']]!['steps'].isNotEmpty)
+    {...t,'steps':byId[t['id']]!['steps']}
+   else t,
+  for(final t in incoming)if(!existing.contains(t['id']))t
+ ];
+}
+String stepText(Task t){
+ for(final s in t['steps']){if(!s['ok'])return s['name'];}
+ return t['steps'].isEmpty?t['next']:'';
+}
+Task advance(Task t){
+ final items=[for(final x in t['steps'])Map<String,dynamic>.from(x)];
+ final i=items.indexWhere((x)=>!x['ok']);
+ if(i<0)return t;
+ items[i]['ok']=true;
+ return {...t,'steps':items,'log':history(t,'Шаг выполнен · ${items[i]['name']}')};
+}
+List<Task> choices(List<Task> all,int minutes,bool easy){
+ final now=DateTime.now();
+ final day=iso(now),hour='${two(now.hour)}:${two(now.minute)}';
+ final list=all.where((t)=>opened(t)&&t['status']!=1&&!blocked(t,all)&&
+  (t['plan'] as String).compareTo(day)<=0&&(t['plan']!=day||clock(t).compareTo(hour)<=0)&&
+  (t['minutes']<=minutes||minutes==5&&stepText(t)!='')).toList();
+ int urgent(Task t)=>t['due']!=''&&t['due'].compareTo(day)<=0?0:t['plan']!=''?1:2;
+ list.sort((a,b){
+  if(easy&&a['minutes']!=b['minutes'])return (a['minutes'] as int).compareTo(b['minutes']);
+  final diff=urgent(a)-urgent(b);
+  return diff!=0?diff:compare(a,b);
+ });
+ return list;
+}
+String localGroup(String title,List<Task> all,String fallback){
+ Set<String> words(String s)=>RegExp(r'[а-яa-z]{4,}').allMatches(s.toLowerCase().replaceAll('ё','е'))
+  .map((m)=>m[0]!).where((v)=>!{'сегодня','срочно','завтра','сделать','проверить','новый','найти','купить','позвонить','узнать','уточнить','подготовить'}.contains(v))
+  .map((v)=>v.substring(0,min(6,v.length))).toSet();
+ final query=words(title);
+ if(query.isEmpty)return fallback;
+ final scores=<String,int>{};
+ for(final t in all){
+  if(t['manualGroup']!=true||t['group']=='Входящие')continue;
+  final n=words(t['title']).intersection(query).length;
+  if(n>0)scores.update(t['group'],(v)=>v+n,ifAbsent:()=>n);
+ }
+ final top=scores.values.fold<int>(0,(a,b)=>max(a,b));
+ if(top<2||scores.values.where((x)=>x==top).length!=1)return fallback;
+ return scores.keys.firstWhere((k)=>scores[k]==top);
+}
+
+Task settleFocus(Task t,int now){
+ final end=t['focusEnd'];
+ if(end is! int||end<=0||t['status']!=1||end>now)return t;
+ return {...change(t,5,'Пять минут прошли'),'spent':(t['spent']??0)+max(0,end-(t['started'] as int))};
 }

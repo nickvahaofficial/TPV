@@ -46,11 +46,19 @@ class Home extends State<Planner>{
    if(!store.existsSync()&&last.existsSync())last.copySync(store.path);
    if(store.existsSync())tasks=decodeTasks(store.readAsStringSync());
   }catch(_){problem='Ошибка чтения данных. Восстанови копию в настройках.';}
-  WidgetsBinding.instance.addPostFrameCallback((_){if(problem=='')syncAlarms();});
-  pulse=Timer.periodic(const Duration(seconds:15),(_){
+  WidgetsBinding.instance.addPostFrameCallback((_){if(problem==''){checkFocus();syncAlarms();}});
+  pulse=Timer.periodic(const Duration(seconds:1),(tick){
+    checkFocus();if(tick.tick%15!=0)return;
     if(lastDay!=today()){setState((){lastDay=today();});}
     if(Platform.isWindows)desktopAlarms();
   });
+ }
+ void checkFocus(){
+  if(busy||problem!=''||nav.currentState?.canPop()==true)return;
+  final now=DateTime.now().millisecondsSinceEpoch;
+  if(tasks.any((t)=>t['status']==1&&t['focusEnd'] is int&&t['focusEnd']>0&&t['focusEnd']<=now)){
+   if(save(tasks.map((t)=>settleFocus(t,now)).toList()))say('Пять минут прошли. Продолжить можно из паузы.');
+  }
  }
  @override void dispose(){pulse.cancel();search.dispose();super.dispose();}
  Future<void> desktopAlarms()async{
@@ -122,18 +130,29 @@ class Home extends State<Planner>{
    }
    if(bytes.length>16000000)throw const FormatException('Копия слишком большая');
    final raw=utf8.decode(bytes);
-   final next=decodeTasks(raw);
+   var next=decodeTasks(raw);
+   bool merge=false;
+   if(!backup&&tasks.isNotEmpty&&problem==''){
+    final mode=await sheet<String>(ctx,Builder(builder:(c)=>col([heading('Загрузка списка'),gap,
+     Text('На устройстве · ${tasks.length}    В файле · ${next.length}'),gap,
+     FilledButton(onPressed:()=>Navigator.pop(c,'add'),child:const Text('Объединить')),
+     const Text('Добавятся новые задачи и шаги в пустые списки одноимённых открытых задач с тем же ID. Твои записи сохранятся.'),gap,
+     OutlinedButton(onPressed:()=>Navigator.pop(c,'replace'),child:const Text('Заменить весь список'))])));
+    if(mode==null)return;
+    merge=mode=='add';
+    if(merge)next=combine(tasks,next);
+   }
    final wall=jsonDecode(raw)['wallpaper'];
-   if(!await confirm(ctx,'Загрузить задачи?','Сейчас ${tasks.length}. В файле ${next.length}. Список будет заменён. Перед заменой сохраняется одна резервная копия.'))return;
+   if(merge){if(!await confirm(ctx,'Объединить списки?','Новых задач · ${next.length-tasks.length}. Всего · ${next.length}.'))return;}else if(!await confirm(ctx,'Загрузить задачи?','Сейчас ${tasks.length}. В файле ${next.length}. Список будет заменён. Перед заменой сохраняется одна резервная копия.'))return;
    if(save(next,recover:true)){
-    if(wall is String&&wall.length<4000000){await setImage(base64Decode(wall));}
+    if(!merge&&wall is String&&wall.length<4000000){await setImage(base64Decode(wall));}
     reset();say('Загружено · ${next.length}');
    }
   }catch(e){say(e is FormatException?'Проверь файл TPV JSON':'Не удалось прочитать копию');}finally{busy=false;}
  }
  Future<void> exportData(bool txt)async{
   try{
-   final out=txt?tasks.where(opened).map((t)=>'• ${t['title']} · ${priorities[t['urg']]} · ${stamp(t['plan'])} ${clock(t)}\n${t['next']}').join('\n\n'):encodeTasks(tasks);
+   final out=txt?tasks.where(opened).map((t)=>'• ${t['title']} · ${priorities[t['urg']]} · ${stamp(t['plan'])} ${clock(t)}\n${stepText(t)}').join('\n\n'):encodeTasks(tasks);
    final bytes=Uint8List.fromList(utf8.encode(out));
    final path=await FilePicker.platform.saveFile(fileName:'TPV-${today()}.${txt?'txt':'json'}',bytes:bytes);
    if(path==null)return;

@@ -47,8 +47,13 @@ extension Pages on Home{
      if(active)StreamBuilder<int>(stream:Stream.periodic(const Duration(seconds:1),(n)=>n),builder:(a,b)=>Text(duration(spent(t)),style:TextStyle(color:accent(c),fontFeatures:const [FontFeature.tabularFigures()]))),
      if(!active&&spent(t)>0)Text(duration(spent(t))),Text(meta.join(' · '),style:Theme.of(c).textTheme.bodySmall)]),
     const SizedBox(height:5),Text((t['key']?'★  ':'')+t['title'],style:const TextStyle(fontSize:17,height:1.26,fontWeight:FontWeight.w700)),
-    if(t['next']!=''||t['wait']!='')Padding(padding:const EdgeInsets.only(top:5),child:Text(t['wait']!=''?'Жду · ${t['wait']}':t['next'],style:Theme.of(c).textTheme.bodyMedium))
+    if(stepText(t)!=''||t['wait']!='')Padding(padding:const EdgeInsets.only(top:5),child:Text(t['wait']!=''?'Жду · ${t['wait']}':stepText(t),style:Theme.of(c).textTheme.bodyMedium))
    ])),
+   if(open&&!wait&&steps.isNotEmpty)...[
+    gap,LinearProgressIndicator(value:steps.where((s)=>s['ok']==true).length/steps.length,minHeight:4),
+    if(stepText(t)!='')Align(alignment:Alignment.centerLeft,child:TextButton.icon(icon:const Icon(Icons.done,size:18),onPressed:()=>put(advance(t)),label:const Text('Шаг готов')))
+   ],
+   if(open&&t['moves']>=2)TextButton(onPressed:()=>smaller(t),child:const Text('Частые переносы · Уменьшить шаг')),
    const SizedBox(height:7),
    group([
     if(open)FilledButton.tonal(style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12)),onPressed:()=>start(t),child:Text(wait?'Условия':active?'Пауза':t['status']==5?'Продолжить':'В работу')),
@@ -59,6 +64,33 @@ extension Pages on Home{
       child:Padding(padding:const EdgeInsets.all(7),child:Row(mainAxisSize:MainAxisSize.min,children:[priority(t['urg']),const Icon(Icons.expand_more,size:17)])))
    ])
   ]),opacity:options['opacity']);
+ }
+ Future<void> smaller(Task t)async{
+  String name='';
+  final val=await sheet<String>(ctx,Builder(builder:(c)=>col([heading('Начни с малого'),gap,
+   Text(t['title']),gap,field('Что можно сделать за 5 минут?','',(v)=>name=v,focus:true),
+   FilledButton(onPressed:(){if(name.trim().isNotEmpty)Navigator.pop(c,name.trim());},child:const Text('Добавить первым шагом'))])));
+  if(val!=null)put({...t,'steps':[{'name':val,'ok':false},...t['steps']],'log':history(t,'Новый первый шаг · $val')});
+ }
+ Future<void> recommend()async{
+  int mins=15;bool easy=false;
+  final t=await sheet<Task>(ctx,StatefulBuilder(builder:(c,update){
+   final rows=choices(tasks,mins,easy).take(4);
+   return col([heading('Сколько есть времени?'),gap,
+    group([for(final n in [5,15,30,60])ChoiceChip(label:Text('$n мин'),selected:n==mins,onSelected:(_)=>update(()=>mins=n))]),
+    SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Мало сил'),subtitle:Text(easy?'Сначала короткие дела':'Сначала сроки и план, затем приоритет'),value:easy,onChanged:(v)=>update(()=>easy=v)),
+    if(mins==5)const Text('Только первый шаг. Через 5 минут таймер встанет на паузу.'),
+    if(rows.isEmpty)const Text('Подходящих дел пока нет. Попробуй другой интервал.'),
+    for(final r in rows)tile(c,r,col([group([priority(r['urg']),Text("${r['group']} · ${r['minutes']} мин")]),gap,
+     Text(r['title'],style:const TextStyle(fontWeight:FontWeight.bold)),if(stepText(r)!='')Text(stepText(r)),gap,
+     FilledButton.tonal(onPressed:()=>Navigator.pop(c,r),child:Text(mins==5?'Начать на 5 минут':'В работу'))]),opacity:options['opacity'])
+   ]);
+  }));
+  if(t!=null){
+   final running=change(t,1);
+   if(mins==5)running['focusEnd']=running['started']+300000;
+   if(put(running))reset();
+  }
  }
  Widget board(BuildContext c){
   final matches=<String,bool Function(Task)>{
@@ -74,6 +106,7 @@ extension Pages on Home{
   return ListView.builder(key:const PageStorageKey('board'),itemCount:rows.length+1,itemBuilder:(ctx,i)=>i>0?rowCard(c,rows[i-1]):col([
    if(tasks.isEmpty)box(c,col([heading('Начни со своего списка'),gap,const Text('Импортируй копию TPV или добавь первую задачу.'),gap,
     FilledButton.icon(onPressed:()=>importData(),icon:const Icon(Icons.file_open_outlined),label:const Text('Открыть JSON'))])),
+   if(tasks.isNotEmpty)FilledButton.tonalIcon(onPressed:recommend,icon:const Icon(Icons.bolt),label:const Text('Подобрать дело по времени')),gap,
    TextField(controller:search,decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Найти задачу',suffixIcon:IconButton(icon:const Icon(Icons.tune),tooltip:'Сбросить фильтры',onPressed:()=>reset())),onChanged:(v)=>setState(()=>query=v)),gap,
    Row(children:[Expanded(child:menu(c,category==''?'Разделы':category,[...groups],(v)=>setState(()=>category=v))),
     const SizedBox(width:8),Expanded(child:menu(c,priorityFilter<0?'Приоритет':priorities[priorityFilter],['',...priorities],(v)=>setState(()=>priorityFilter=priorities.indexOf(v))))]),
@@ -134,6 +167,12 @@ extension Pages on Home{
    box(c,col([heading('За текущий месяц'),gap,Text('Выполнено · ${done.length}',style:TextStyle(fontSize:26,color:accent(c))),
     Text('Ключевых · ${done.where((t)=>t['key']).length}     Время · ${duration(done.fold<int>(0,(s,t)=>s+spent(t)))}'),
     Text('Позже срока · ${done.where((t)=>t['due']!=''&&t['done'].compareTo(t['due'])>0).length}') ])),
+   box(c,col([heading('Продвижение по открытым делам'),gap,
+    Text('Готово шагов · ${open.expand<dynamic>((t)=>t['steps']).where((x)=>x['ok']).length} из ${open.expand<dynamic>((t)=>t['steps']).length}'),
+    Text('На таймере · ${duration(open.fold<int>(0,(s,t)=>s+spent(t)))}'),
+    Text('Два переноса и больше · ${open.where((t)=>t['moves']>=2).length}'),
+    for(final t in open.where((t)=>t['moves']>=2).take(3))ListTile(contentPadding:EdgeInsets.zero,title:Text(t['title']),subtitle:const Text('Уменьшить шаг'),onTap:()=>smaller(t))
+   ])),
    box(c,col([heading('Сейчас открыто · ${open.length}'),gap,Text('Без даты · ${pool(tasks).length}    На паузе · ${open.where((t)=>t['status']==5).length}'),
     for(final g in open.map((x)=>x['group']).toSet())...[
      gap,Text('$g   ·   ${open.where((t)=>t['group']==g).length}'),const SizedBox(height:6),
