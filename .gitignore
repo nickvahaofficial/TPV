@@ -1,0 +1,26 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+supabase/.temp/
+supabase/.branches/
+
+# Personal data and local exports
+private/
+backups/
+exports/
+*.private.*
+*.local.*
+*.dump
+*.sqlite*
+*.log
+
+# Build and tooling
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
