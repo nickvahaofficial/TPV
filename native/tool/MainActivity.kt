@@ -59,7 +59,7 @@ class TaskAlarm: BroadcastReceiver(){
             for(k in next.keys()){
                 val value=next.getString(k)
                 val time=stamp(value)
-                if(store.getString("sent."+k,"")==value||time<System.currentTimeMillis()-86400000L) continue
+                if(store.getString("sent."+k,"")==value||time < System.currentTimeMillis()-86400000L) continue
                 if(!reboot && old.optString(k)==value)continue
                 a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,time.coerceAtLeast(System.currentTimeMillis()+2000L),pending(c,k))
             }

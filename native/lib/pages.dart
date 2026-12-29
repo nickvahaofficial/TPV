@@ -21,7 +21,7 @@ extension Pages on Home{
    ])))))
   ]));
   return Scaffold(backgroundColor:panel(c),bottomNavigationBar:wide?null:NavigationBar(height:69,selectedIndex:page,onDestinationSelected:(i)=>reset(i),destinations:[
-   for(int i=0;i<4;i++)NavigationDestination(icon:glassIcon(c,icons[i]),label:['Задачи','План','Итоги','Вид'][i])]),
+   for(int i=0;i<4;i++)NavigationDestination(icon:glassIcon(c,icons[i]),label:['Задачи','Календарь','Итоги','Настройки'][i])]),
    body:Stack(fit:StackFit.expand,children:[
     if(bg)DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(center:const Alignment(.5,-.85),radius:1.3,colors:[tone.withOpacity(.72),tone.withOpacity(.18),Colors.black]))),
     if(show)ClipRect(child:Transform.scale(scale:options['zoom'],child:Image.file(wallpaper,fit:BoxFit.cover,
@@ -58,7 +58,7 @@ extension Pages on Home{
       itemBuilder:(_)=>[for(int i=0;i<3;i++)PopupMenuItem(value:i,child:priority(i))],
       child:Padding(padding:const EdgeInsets.all(7),child:Row(mainAxisSize:MainAxisSize.min,children:[priority(t['urg']),const Icon(Icons.expand_more,size:17)])))
    ])
-  ]));
+  ]),opacity:options['opacity']);
  }
  Widget board(BuildContext c){
   final matches=<String,bool Function(Task)>{

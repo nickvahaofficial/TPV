@@ -6,7 +6,8 @@ class Editor extends StatefulWidget{
  final Task task;
  final List<Task> all;
  final bool adding,planning;
- const Editor(this.task,this.all,{this.adding=false,this.planning=false,super.key});
+ final String? seedDay;
+ const Editor(this.task,this.all,{this.adding=false,this.planning=false,this.seedDay,super.key});
  @override State<Editor> createState()=>_Editor();
 }
 class _Editor extends State<Editor>{
@@ -14,7 +15,7 @@ class _Editor extends State<Editor>{
  final fixed=<String>{};
  String steps='',error='',custom='';
  late String minutes=t['minutes'].toString();
- @override void initState(){super.initState();if(t['plan']!='')fixed.add('plan');}
+ @override void initState(){super.initState();if(widget.seedDay!=null)t['plan']=widget.seedDay;if(t['plan']!='')fixed.add('plan');}
  void smart(String title){
   t['title']=title;
   if(!widget.adding)return;

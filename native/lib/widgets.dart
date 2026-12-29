@@ -22,8 +22,8 @@ Widget glassIcon(BuildContext c,IconData icon)=>Container(
  gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Colors.white.withOpacity(.43),accent(c).withOpacity(.18),accent(c).withOpacity(.05),accent(c).withOpacity(.33)])),
  child:Icon(icon,color:accent(c),size:20));
 Widget priority(int p)=>Row(mainAxisSize:MainAxisSize.min,children:[Container(width:10,height:10,decoration:BoxDecoration(shape:BoxShape.circle,color:marks[p])),const SizedBox(width:6),Text(priorities[p],style:const TextStyle(fontWeight:FontWeight.w600,fontSize:13))]);
-Widget tile(BuildContext c,Task t,Widget child)=>Container(margin:const EdgeInsets.only(bottom:10),clipBehavior:Clip.antiAlias,
- decoration:BoxDecoration(color:panel(c).withOpacity(.91),borderRadius:BorderRadius.circular(17),border:Border.all(width:1.5,color:marks[t['urg']].withOpacity(.65))),
+Widget tile(BuildContext c,Task t,Widget child,{double opacity=.91})=>Container(margin:const EdgeInsets.only(bottom:10),clipBehavior:Clip.antiAlias,
+ decoration:BoxDecoration(color:panel(c).withOpacity(opacity),borderRadius:BorderRadius.circular(17),border:Border.all(width:1.5,color:marks[t['urg']].withOpacity(.65))),
  child:DecoratedBox(decoration:BoxDecoration(border:Border(left:BorderSide(width:9,color:marks[t['urg']]))),child:Padding(padding:const EdgeInsets.fromLTRB(20,13,12,12),child:child)));
 Future<T?> sheet<T>(BuildContext c,Widget child)=>showModalBottomSheet<T>(context:c,isScrollControlled:true,useSafeArea:true,showDragHandle:true,
  constraints:const BoxConstraints(maxWidth:630),builder:(ctx)=>Padding(padding:EdgeInsets.only(bottom:MediaQuery.viewInsetsOf(ctx).bottom),

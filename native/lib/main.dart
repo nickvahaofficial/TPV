@@ -89,8 +89,8 @@ class Home extends State<Planner>{
  void reset([int tab=0]){setState((){page=tab;query='';search.clear();category='';filter='Открытые';priorityFilter=-1;});}
  Future<void> edit([Task? t,bool plan=false,String? when])async{
   final item=<String,dynamic>{...(t??fresh(''))};
-  if(when!=null){item['plan']=when;}
-  final value=await sheet<Task>(ctx,Editor(item,tasks,adding:t==null,planning:plan));
+  
+  final value=await sheet<Task>(ctx,Editor(item,tasks,adding:t==null,planning:plan,seedDay:when));
   if(value==null||!mounted)return;
   if(put(value)){
    if(page==1&&value['plan']!='')setState(()=>selected=value['plan']);
