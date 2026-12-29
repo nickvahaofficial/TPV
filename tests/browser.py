@@ -50,11 +50,18 @@ with sync_playwright() as p:
   restore('{')
   t.wait_for_function("document.getElementById('issue').textContent.length>0")
   assert t.evaluate("localStorage.getItem('tpv.device.1')")==before
-  t.once('dialog',lambda dialog:dialog.dismiss())
+  handled=[]
+  t.once('dialog',lambda dialog:(dialog.dismiss(),handled.append(True)))
   restore('{"format":1,"tasks":[]}')
+  t.wait_for_function("!document.getElementById('submit').disabled")
+  assert handled
+  t.wait_for_function("!document.getElementById('submit').disabled")
   assert t.evaluate("localStorage.getItem('tpv.device.1')")==before
-  t.once('dialog',lambda dialog:dialog.accept())
+  handled=[]
+  t.once('dialog',lambda dialog:(dialog.accept(),handled.append(True)))
   restore(payload.replace('Контрольный пример','Восстановлено'))
+  t.wait_for_function("!document.getElementById('submit').disabled")
+  assert handled
   t.locator('#modal').wait_for(state='hidden')
   t.reload()
   assert 'Восстановлено' in t.evaluate("localStorage.getItem('tpv.device.1')")
