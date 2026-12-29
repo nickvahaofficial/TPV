@@ -1,3 +1,5 @@
+import subprocess
+subprocess.run(["node","tests/sessions.cjs"],check=True)
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -14,7 +16,7 @@ server=ThreadingHTTPServer(('127.0.0.1',0),partial(ShellHandler,directory='web')
 Thread(target=server.serve_forever,daemon=True).start()
 Path('shots').mkdir(exist_ok=True)
 with sync_playwright() as p:
- b=p.chromium.launch(channel='chrome')
+ b=p.chromium.launch(channel='chrome',args=['--allow-insecure-localhost'])
  for width,height in [(1440,950),(390,844),(320,740)]:
   context=b.new_context(viewport=dict(width=width,height=height))
   t=context.new_page()
@@ -139,8 +141,9 @@ with sync_playwright() as p:
    t.locator('body.'+theme).wait_for()
    assert t.evaluate("document.body.scrollWidth<=innerWidth")
    t.screenshot(path=f'shots/{theme}-{width}.png')
-  if width==1440:
+  if width==320:
    import json
+   print('Checking manifest',flush=True)
    session=t.context.new_cdp_session(t)
    manifest=session.send('Page.getAppManifest')
    assert not [e for e in manifest['errors'] if e.get('critical')]
@@ -158,16 +161,21 @@ with sync_playwright() as p:
     cert=tmp+'/server.pem'
     key=tmp+'/key.pem'
     subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=IP:127.0.0.1','-keyout',key,'-out',cert],check=True,stderr=subprocess.DEVNULL)
-    tls=ThreadingHTTPServer(('127.0.0.1',0),partial(ShellHandler,directory='web'))
+    class TLSHandler(ShellHandler):
+     def setup(self):
+      self.request.settimeout(8)
+      self.request=config.wrap_socket(self.request,server_side=True)
+      super().setup()
+    tls=ThreadingHTTPServer(('127.0.0.1',0),partial(TLSHandler,directory='web'))
     config=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     config.load_cert_chain(cert,key)
-    tls.socket=config.wrap_socket(tls.socket,server_side=True)
     Thread(target=tls.serve_forever,daemon=True).start()
     tab=b.new_page(ignore_https_errors=True)
     tab.set_default_timeout(8000)
+    print("Checking loopback TLS",flush=True)
     tab.goto('https://127.0.0.1:%s/'%tls.server_port)
     assert tab.evaluate("isSecureContext && location.protocol==='https:'")
-    tab.evaluate("navigator.serviceWorker.ready.then(()=>true)")
+    tab.evaluate("Promise.race([navigator.serviceWorker.ready.then(()=>true),new Promise((_,fail)=>setTimeout(()=>fail(Error('SW timeout')),9000))])")
     tab.reload()
     tab.wait_for_function('navigator.serviceWorker.controller !== null')
     report=tab.evaluate("""async()=>{
