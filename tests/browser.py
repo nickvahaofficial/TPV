@@ -34,6 +34,14 @@ with sync_playwright() as p:
   t.locator('[data-act=view][data-id="2"]').click()
   t.screenshot(path='shots/calendar-%s.png'%width)
   assert t.locator('.month button').count()>=28
+  t.locator('#account:visible, #mobileCloud:visible').first.click()
+  for act in ['panel','export']:
+   with t.expect_download() as dl:
+    t.locator('[data-act='+act+']').click()
+   payload=dl.value.path().read_text(encoding='utf-8')
+   assert 'Контрольный пример' in payload and 'Проверка' in payload
+   if act=='panel':
+    assert 'Собрать портфолио' not in payload
   assert not errors,errors
   t.close()
  b.close()

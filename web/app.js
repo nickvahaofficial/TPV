@@ -44,7 +44,7 @@ function render(){
  if(filtered){a=list.filter(t=>(!f||t.urg===+f)&&[t.title,t.group,t.note,t.next,t.wait,...t.steps.map(s=>s.name)].join(' ').toLowerCase().includes(search));out='<h2>Найдено · '+a.length+'</h2>'}
  else if(view===0){a=C.queue(list).filter(t=>t!==focus&&!urgent.includes(t)).slice(0,4);out='<h2>Дальше</h2>'}
  else if(view===1){out='<h2>Все задачи · '+list.length+'</h2>';a=[...list].sort((x,y)=>Number(C.open(y))-Number(C.open(x))||x.urg-y.urg)}
- else if(view===2){out=calendar();a=list.filter(t=>[t.plan,t.due,t.review].includes(selected));out+='<div class="flex"><h2>'+stamp(selected)+'</h2>'+btn('＋ На эту дату','dated')+'</div>'}
+ else if(view===2){out=calendar();a=list.filter(t=>[t.plan,t.due,t.review].includes(selected));out+='<div class="flex"><h2>'+stamp(selected)+'</h2>'+btn('+ На эту дату','dated')+'</div>'}
  else if(view===3)a=waiting;
  else if(view===4)a=list.filter(t=>t.group==='Изучение');
  else{a=done;out='<div class="panel"><h2>'+esc($('summary').textContent)+'</h2><p>Осталось '+list.filter(C.open).length+' · Ожидание '+waiting.length+' · Повторно перенесено '+list.filter(t=>C.open(t)&&t.moves>=2).length+'</p><p>Что изменилось за пределами приложения? Какой шаг помог? Что стоит упростить?</p></div>'}
@@ -75,7 +75,25 @@ function settings(){
  let wall=f.has('clear')?'':prefs.wall,file=f.get('wall');if(file?.size){if(!['image/png','image/webp','image/jpeg'].includes(file.type)||file.size>1048576)throw Error('Выбери PNG, JPG или WebP до 1 МБ');wall=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(file)})}
  let u={theme:f.get('theme'),accent:f.get('accent'),glass:f.has('glass'),flat:f.has('flat'),wall};localStorage.setItem('tpv.style',JSON.stringify(u));prefs=u;apply();render()})
 }
-function space(){modal('Моё пространство','<p>'+(cloud?'Облако Supabase. Сеанс действует в этой вкладке. Перед редактированием на другом устройстве проверь обновления.':'Локальный режим. Данные сохраняются в этом браузере после первой правки. При первом запуске показаны примеры. Облако открывается отдельно.')+'</p><div class="inline">'+(cloud?btn('Обновить','refresh')+btn('Выйти','logout'):btn('Войти по коду','login'))+btn('Скачать JSON','export')+(!cloud&&localSnapshot===null?btn('Убрать примеры','clearDemo'):'')+'</div><p>Файл экспорта содержит все записи открытого пространства в читаемом виде. Храни его приватно.</p>'+input('file','Восстановление из JSON','','file','accept=".json" required')+'<p>Импорт заменяет текущий список после подтверждения. Перед заменой сохрани копию.</p>',async f=>{let file=f.get('file');if(!file.size||file.size>5000000)throw Error('Проверь размер файла');let d=C.valid(JSON.parse(await file.text()));if(!confirm('Заменить '+tasks().length+' записей на '+d.tasks.length+' в '+(cloud?'облаке':'браузере')+'?'))return false;await commit(d.tasks);go(0)},'Проверить и импортировать')}
+function panel(){
+ const lines=['ДЕЛА · '+stamp(day()),'☐ План · 🚧 В работе · → Перенос · ★ Главное','🔴 Срочно · 🟡 Средняя · 🟢 Позже','▶ Шаг · ⏳ Срок · 🤝 Жду'];
+ const active=tasks().filter(C.open).sort((a,b)=>a.urg-b.urg);
+ for(const group of new Set(active.map(t=>t.group))){
+  lines.push('',group.toUpperCase());
+  for(const t of active.filter(x=>x.group===group)){
+   lines.push([C.states[t.status],C.urgency[t.urg],t.key?'★':'',t.title].filter(Boolean).join(' '));
+   if(t.plan)lines.push('  Главное на '+stamp(t.plan));
+   if(t.next)lines.push('  ▶ '+t.next);
+   if(t.due)lines.push('  ⏳ '+stamp(t.due));
+   if(t.wait)lines.push('  🤝 '+t.wait);
+   if(t.review)lines.push('  Проверить '+stamp(t.review));
+   if(t.dep&&C.open(find(t.dep)))lines.push('  Сначала '+find(t.dep).title);
+   for(const step of t.steps)lines.push('  '+(step.ok?'☑ ':'☐ ')+step.name);
+  }
+ }
+ return lines.join('\n');
+}
+function space(){modal('Моё пространство','<p>'+(cloud?'Облако Supabase. Сеанс действует в этой вкладке. Перед редактированием на другом устройстве проверь обновления.':'Локальный режим. Данные сохраняются в этом браузере после первой правки. При первом запуске показаны примеры. Облако открывается отдельно.')+'</p><div class="inline">'+(cloud?btn('Обновить','refresh')+btn('Выйти','logout'):btn('Войти по коду','login'))+btn('Скачать JSON','export')+btn('ВК / Telegram · TXT','panel')+(!cloud&&localSnapshot===null?btn('Убрать примеры','clearDemo'):'')+'</div><p>TXT — открытые дела и шаги без заметок. JSON — полная копия для восстановления. Оба файла личные.</p>'+input('file','Восстановление из JSON','','file','accept=".json" required')+'<p>Импорт заменяет текущий список после подтверждения. Перед заменой сохрани копию.</p>',async f=>{let file=f.get('file');if(!file.size||file.size>5000000)throw Error('Проверь размер файла');let d=C.valid(JSON.parse(await file.text()));if(!confirm('Заменить '+tasks().length+' записей на '+d.tasks.length+' в '+(cloud?'облаке':'браузере')+'?'))return false;await commit(d.tasks);go(0)},'Проверить и импортировать')}
 function login(){modal('Вход в Supabase','<p>Для заранее добавленного пользователя. Письмо должно содержать одноразовый код. Локальные записи останутся на устройстве.</p>'+input('email','Почта','','email','required'),async f=>{let email=f.get('email').trim();await Cloud.send(email);modal('Код из письма',input('code','Одноразовый код','','text','inputmode="numeric" autocomplete="one-time-code" required'),async v=>{data=await Cloud.login(email,v.get('code').trim());cloud=true;stopClock();go(0);warning('')},'Войти');return false},'Получить код')}
 function go(n){view=n;$('search').value='';$('filter').value='';render();window.scrollTo(0,0)}
 function guide(){modal('Условные обозначения','<p>🔴 Близкие последствия · 🟡 Средняя срочность · 🟢 Может подождать</p><p>☐ План · 🚧 В работе · ☑ Готово · → Перенос · ✕ Отменено</p><p>★ Ключевая задача · ▶ Первый шаг · ⏱ Время · ⏳ Настоящий дедлайн · 🤝 Ожидание · 🎁 Награда · ○ Заметка</p><p>Выбери одно главное дело на дату и держи в работе один шаг. Делам длиннее часа добавляй подзадачи. Перенос оставляет дедлайн на месте. При втором переносе уменьши шаг, делегируй или укажи ожидание.</p><p>Нажми на заголовок для правки, на статус для завершения или возврата. В «Итогах» считаются выполненные за месяц и отдельно ключевые. Пропуски не обнуляют результат.</p>',null)}
@@ -97,7 +115,7 @@ async function action(a,id){
  case 'space':space();break;
  case 'help':guide();break;
  case 'login':login();break;
- case 'export':{let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));link.download='TPV-'+day()+'.private.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);break}
+ case 'panel':case 'export':{const txt=a==='panel';let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([txt?panel():JSON.stringify(data,null,2)],{type:txt?'text/plain;charset=utf-8':'application/json'}));link.download='TPV-'+day()+(txt?'.private.txt':'.private.json');link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);break}
  case 'refresh':await refresh();$('modal').close();break;
  case 'logout':busy=true;try{await Cloud.logout()}finally{cloud=false;busy=false;stopClock();data=demo();try{localSnapshot=localStorage.getItem(localKey);data=C.valid(JSON.parse(localSnapshot)??demo())}finally{$('modal').close();$('fields').replaceChildren();go(0)}}break;
  }}
