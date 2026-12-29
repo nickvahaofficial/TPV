@@ -42,6 +42,14 @@ with sync_playwright() as p:
   t.locator('.card [data-act=release]').first.click()
   assert t.locator('[data-act=release]').count()==0
   t.locator('#add').click()
+  t.locator('[name=title]').fill('Срочно завтра в 15:30 записаться к врачу')
+  assert t.locator('[name=group]').input_value()=='Здоровье'
+  assert t.locator('[name=urg]').input_value()=='0'
+  assert t.locator('[name=time]').input_value()=='15:30'
+  assert t.locator('[name=plan]').input_value()==t.evaluate('plusDays(1)')
+  t.locator('[name=urg]').select_option('2')
+  t.locator('[name=title]').fill('Срочно завтра в 15:30 записаться к врачу на приём')
+  assert t.locator('[name=urg]').input_value()=='2'
   t.screenshot(path='shots/add-%s.png'%width)
   t.locator('[name=title]').fill('Контрольный пример <b>текст</b>')
   t.locator('[name=urg]').select_option('0')
@@ -70,7 +78,13 @@ with sync_playwright() as p:
   assert '09:35' in t.locator('.agendaBody').inner_text()
   t.locator('.picker>button').click()
   t.locator('#assign').select_option(index=1)
+  t.locator('#assignTime').fill('12:40')
   t.locator('[data-act=assign]').click()
+  assert '12:40' in t.locator('.agendaBody').inner_text()
+  assert t.locator('.agendaBody .prio,.agendaBody .work,.agendaBody .complete').count()==0
+  t.locator('.slot [data-act=plan]').first.click()
+  assert t.locator('[name=time]').count()==1
+  t.locator('#close').click()
   assert t.locator('.agendaBody .card').count()>=3
   t.locator('[data-act=dated]').click()
   assert t.locator('[name=plan]').input_value()==t.evaluate('day()')
@@ -171,12 +185,28 @@ with sync_playwright() as p:
   other.close()
   t.reload()
   t.emulate_media(reduced_motion='reduce')
-  for theme in ['light','black']:
+  t.locator('#settings:visible, #prefs:visible').first.click()
+  t.locator('.colors label').nth(4).click()
+  assert t.evaluate("document.body.style.getPropertyValue('--wash')")=='#ffce0d'
+  t.locator('#submit').click()
+  t.reload()
+  assert t.evaluate("document.body.style.getPropertyValue('--dye')")=='#ffce0d'
+  t.screenshot(path=f'shots/yellow-{width}.png')
+  t.locator('#settings:visible, #prefs:visible').first.click()
+  t.locator('[name=theme]').select_option('custom')
+  t.locator('[name=wall]').set_input_files('web/icon-192.png')
+  t.wait_for_function("document.body.style.getPropertyValue('--photo').includes('data:image')")
+  assert t.evaluate("document.body.style.getPropertyValue('--strength')")=='0'
+  t.locator('[name=tint]').select_option('rose')
+  assert t.evaluate("document.body.style.getPropertyValue('--wash')")=='#ff66a3'
+  t.locator('#close').click()
+  t.wait_for_function("document.body.classList.contains('night')")
+  for theme in ['aurora','light','black']:
    t.locator('#settings:visible, #prefs:visible').first.click()
    assert t.locator('[name=accent]').count()==12
    t.locator('[name=theme]').select_option(theme)
    t.locator('.colors label').nth(4).click()
-   if theme=='light':t.screenshot(path=f'shots/themes-{width}.png')
+   if theme=='aurora':t.screenshot(path=f'shots/themes-{width}.png')
    t.locator('#submit').click()
    t.locator('body.'+theme).wait_for()
    assert t.evaluate("document.body.scrollWidth<=innerWidth")
