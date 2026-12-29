@@ -10,8 +10,8 @@ extension Pages on Home{
   final show=theme=='Космос'&&wallpaper.existsSync();
   final body=SafeArea(child:Row(children:[
    if(wide)Container(width:211,padding:const EdgeInsets.symmetric(vertical:18,horizontal:12),color:panel(c).withOpacity(.76),
-    child:ListView(children:[logo(c),gap,for(int i=0;i<4;i++)ListTile(selected:i==page,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15)),selectedTileColor:tone.withOpacity(.15),onTap:()=>reset(i),leading:glassIcon(c,icons[i]),title:Text(sections[i],style:const TextStyle(fontSize:14)),contentPadding:const EdgeInsets.symmetric(horizontal:10),horizontalTitleGap:10),gap,
-     const Divider(),TextButton(onPressed:()=>importData(),child:const Text('Импорт JSON')),TextButton(onPressed:()=>exportData(false),child:const Text('Резервная копия'))])),
+    child:Material(type:MaterialType.transparency,child:ListView(children:[logo(c),gap,for(int i=0;i<4;i++)ListTile(selected:i==page,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15)),selectedTileColor:tone.withOpacity(.15),onTap:()=>reset(i),leading:glassIcon(c,icons[i]),title:Text(sections[i],style:const TextStyle(fontSize:14)),contentPadding:const EdgeInsets.symmetric(horizontal:10),horizontalTitleGap:10),gap,
+     const Divider(),TextButton(onPressed:()=>importData(),child:const Text('Импорт JSON')),TextButton(onPressed:()=>exportData(false),child:const Text('Резервная копия'))]))),
    Expanded(child:Align(alignment:Alignment.topCenter,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1200),
    child:Padding(padding:EdgeInsets.fromLTRB(wide?24:12,10,wide?24:12,0),child:Column(children:[
     Row(children:[if(!wide)logo(c),Expanded(child:Text(sections[page],style:TextStyle(fontSize:wide?30:19,fontWeight:FontWeight.w700,letterSpacing:-.6))),
@@ -30,7 +30,7 @@ extension Pages on Home{
  }
  Widget logo(BuildContext c)=>TextButton(onPressed:()=>reset(),child:const Text('TPV',style:TextStyle(letterSpacing:3,fontSize:19,fontWeight:FontWeight.w900)));
  Widget box(BuildContext c,Widget child)=>Container(padding:const EdgeInsets.all(14),margin:const EdgeInsets.only(bottom:11),decoration:BoxDecoration(
-  color:panel(c).withOpacity(options['opacity']),borderRadius:BorderRadius.circular(18),border:Border.all(color:accent(c).withOpacity(.18))),child:child);
+  color:panel(c).withOpacity(options['opacity']),borderRadius:BorderRadius.circular(18),border:Border.all(color:accent(c).withOpacity(.18))),child:Material(type:MaterialType.transparency,child:child));
  Widget rowCard(BuildContext c,Task t,{bool plan=false}){
   final open=opened(t),active=t['status']==1,wait=blocked(t,tasks);
   final steps=t['steps'] as List;

@@ -18,7 +18,7 @@ void main(){
   await tester.pumpWidget(Planner(dir.path));
   await tester.pumpAndSettle();
   Future<void> tap(String label)async{
-   final finder=find.text(label).first;
+   final finder=find.text(label).last;
    await tester.ensureVisible(finder);
    await tester.pumpAndSettle();
    await tester.tap(finder);
@@ -40,6 +40,18 @@ void main(){
   expect(t['status'],5);
   expect(clock(t),'09:00');
   expect(t['log'].last,contains('Жду ответа'));
+  await tap('Перенести');
+  await tap('Завтра');
+  await tap('Сохранить');
+  await tap('Сменился приоритет');
+  await tap('Подтвердить перенос');
+  final moved=decodeTasks(file.readAsStringSync());
+  expect(agenda(moved,today()),isEmpty);
+  expect(pool(moved).length,1);
+  expect(alarms(moved,'10:00').length,1);
+  expect(moved.last['log'].last,contains('Сменился приоритет'));
+  await tap('Настройки');
+  expect(find.text('Напоминания'),findsOneWidget);
   await tap('TPV');
   expect(find.text('Мои задачи'),findsWidgets);
   await tester.pumpWidget(const SizedBox.shrink());

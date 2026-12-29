@@ -36,7 +36,7 @@ Task schedule(Task old,String plan,String time,String reason){
  final after=plan==''?'Без даты':'${stamp(plan)} $time'.trim();
  final t=moved&&old['status']==1?change(old,5,reason):old;
  return {...t,'plan':plan,'time':plan==''?'':time,'moves':old['moves']+(moved?1:0),
- if(moved)'notifiedStart':'','log':history(t,moved?'$before → $after · $reason':'В плане · $after')};
+ if(moved)'notifiedStart':'',if(moved&&t['status']==5)'status':0,'log':history(t,moved?'$before → $after · $reason':'В плане · $after')};
 }
 int compare(Task a,Task b){
  if((a['status']==1)!=(b['status']==1))return a['status']==1?-1:1;
